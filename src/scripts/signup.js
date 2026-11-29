@@ -48,6 +48,8 @@ async function onSignupClick(e) {
       }
       throw new Error(errText);
     }
+
+    window.location.assign("/");
   } catch (err) {
     console.error(err);
 
