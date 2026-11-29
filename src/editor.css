@@ -318,6 +318,7 @@ html.dark #fullscreen-button img {
   white-space: pre-wrap;
   text-align: left;
   width: 100%;
+  max-height: 40vh;
   background-color: var(--color1);
   padding: 0.5rem;
   border-radius: 0.5rem;
