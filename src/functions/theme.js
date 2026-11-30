@@ -10,6 +10,7 @@ import {
 } from "../lib/utils";
 import { attachAvatarChanger } from "./avatar";
 import { Popup, showNotification } from "../lib/popup";
+import { runUpdateCheck } from "../lib/updater";
 
 const root = document.documentElement;
 
@@ -277,6 +278,24 @@ const settingsSchema = [
         { label: "Line", value: "line" },
         { label: "None", value: "none" }
       ]
+    }
+  },
+  {
+    type: "section",
+    tab: "Editor",
+    title: "Desktop App",
+    description: "Configuration about the Rarry desktop app.",
+    desktopOnly: true
+  },
+  {
+    type: "action",
+    desktopOnly: true,
+    render: {
+      tab: "Editor",
+      label: "Updates:",
+      buttonLabel:
+        '<i class="fa-solid fa-arrows-rotate"></i> Check for updates',
+      onClick: () => runUpdateCheck({ manual: true })
     }
   }
 ];
@@ -801,7 +820,10 @@ export function toggleBlockCodeContextMenu(enabled) {
 
 function buildTab(tabName, workspace) {
   const rows = [];
+  const isDesktop = window.__TAURI_INTERNALS__ !== undefined;
   for (const entry of settingsSchema) {
+    if (entry.desktopOnly && !isDesktop) continue;
+
     if (entry.type === "section") {
       if (entry.tab !== tabName) continue;
       rows.push([
@@ -843,6 +865,12 @@ function buildTab(tabName, workspace) {
         type: "color",
         value: getSetting(entry.key),
         onChange: (value) => setSetting(entry.key, value, workspace)
+      };
+    } else if (entry.type === "action") {
+      control = {
+        type: "button",
+        label: render.buttonLabel,
+        onClick: () => render.onClick(workspace)
       };
     }
     if (control) rows.push([render.label, control]);

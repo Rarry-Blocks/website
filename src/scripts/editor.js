@@ -25,6 +25,7 @@ import { escapeHtml, isUrl } from "../lib/utils.js";
 import { compressAudio } from "../lib/compress.js";
 import { showNotification, Popup } from "../lib/popup.js";
 import { startDiscordPresence } from "../lib/discordPresence.js";
+import { startupUpdateCheck } from "../lib/updater.js";
 
 import { Costume, Sound, Sprite, SpriteManager } from "../components/Sprite.js";
 import { SpriteChangeEvents } from "../functions/patches.js";
@@ -2011,6 +2012,8 @@ workspace.updateAllFunctionCalls = () => {
 setLoading(false);
 
 startDiscordPresence();
+
+startupUpdateCheck();
 
 // tools for dev :3
 if (window.location.hostname === "localhost") {
