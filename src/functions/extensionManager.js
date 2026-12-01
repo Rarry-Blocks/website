@@ -1,6 +1,7 @@
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
-import { activeExtensions, workspace } from "../scripts/editor";
+import { Container, Text, TextStyle } from "pixi.js-legacy";
+import { activeExtensions, app, workspace } from "../scripts/editor";
 import { DuplicateOnDrag } from "./patches/block";
 import { customShapeRegistry, customNotchRegistry } from "./render";
 import { ExtensionBridge } from "../components/extensions/bridge";
@@ -25,7 +26,10 @@ function rarryRegisterExtension(descriptor) {
   setPendingDescriptor(descriptor);
 }
 
-window.Rarry = createRarryGlobal(rarryRegisterExtension);
+window.Rarry = createRarryGlobal(rarryRegisterExtension, {
+  getStage: () => app.stage,
+  pixi: Object.freeze({ Container, Text, TextStyle })
+});
 
 /**
  * Parse a text template and append the

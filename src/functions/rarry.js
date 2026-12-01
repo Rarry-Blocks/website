@@ -31,11 +31,13 @@ export function consumePendingDescriptor() {
   return desc;
 }
 
-export function createRarryGlobal(registerFn) {
+export function createRarryGlobal(registerFn, { getStage, pixi }) {
   return Object.freeze({
     registerExtension: registerFn,
     BlockType,
     BlockShape,
-    InputType
+    InputType,
+    getStage,
+    pixi
   });
 }
