@@ -93,16 +93,6 @@
         }
       },
       {
-        id: "changeY",
-        type: Rarry.BlockType.STATEMENT,
-        text: "change y of text [ID] by [VALUE]",
-        tooltip: "Move a printed text vertically by an amount.",
-        fields: {
-          ID: idField(),
-          VALUE: numberField(10)
-        }
-      },
-      {
         id: "setColor",
         type: Rarry.BlockType.STATEMENT,
         text: "set color of text [ID] to [VALUE]",
