@@ -54,7 +54,7 @@ const Toolbox = `
       "controls_forLoop",
       value("VAR", shadow("controls_forLoop_var")),
       value("START", shadowNumber(1)),
-      value("END", shadowNumber(10)),
+      value("END", shadowNumber(10))
     )}
     ${block("controls_flow_statements")}
     ${block("controls_stop_sprite", value("ID", shadow("controls_sprites_menu")))}
@@ -96,7 +96,7 @@ const Toolbox = `
     ${block(
       "say_message_duration_waiting",
       value("MESSAGE", shadowText("Hello!")),
-      value("DURATION", shadowNumber(2)),
+      value("DURATION", shadowNumber(2))
     )}
     ${sep("50")}
     ${block("switch_costume", value("COSTUME", shadow("looks_costumes_menu")))}
@@ -120,10 +120,15 @@ const Toolbox = `
 
   <category name="Operators" categorystyle="logic_blocks">
     ${label("Logic")}
-    ${block("logic_compare")}
+    ${block("logic_compare", value("A", shadowText()), value("B", shadowText()))}
     ${block("logic_operation_extra", value("A", shadowBoolean()), value("B", shadowBoolean()))}
     ${block("logic_negate", value("BOOL", shadowBoolean()))}
-    ${block("logic_ternary", value("IF", shadowBoolean()))}
+    ${block(
+      "logic_ternary",
+      value("IF", shadowBoolean()),
+      value("THEN", shadowText()),
+      value("ELSE", shadowText())
+    )}
     ${label("Math")}
     ${block("math_number", field("NUM", 0))}
     ${block("math_arithmetic", value("A", shadowNumber(5)), value("B", shadowNumber(2)))}
@@ -136,18 +141,18 @@ const Toolbox = `
     ${block(
       "math_modulo",
       value("DIVIDEND", shadowNumber(10)),
-      value("DIVISOR", shadowNumber(6)),
+      value("DIVISOR", shadowNumber(6))
     )}
     ${block(
       "math_constrain",
       value("VALUE", shadowNumber(5)),
       value("LOW", shadowNumber(1)),
-      value("HIGH", shadowNumber(10)),
+      value("HIGH", shadowNumber(10))
     )}
     ${block(
       "math_random_int",
       value("FROM", shadowNumber(1)),
-      value("TO", shadowNumber(10)),
+      value("TO", shadowNumber(10))
     )}
     ${block("math_random_float")}
     ${label("Text")}
@@ -178,7 +183,7 @@ const Toolbox = `
       value("X1", shadow("get_position", field("MENU", "x"))),
       value("Y1", shadow("get_position", field("MENU", "y"))),
       value("X2", shadowNumber()),
-      value("Y2", shadowNumber()),
+      value("Y2", shadowNumber())
     )}
     ${sep("50")}
     ${block("system_sprite_property", value("ID", shadow("system_sprites_menu")))}
@@ -193,11 +198,11 @@ const Toolbox = `
     ${block("lists_length")}
     ${block("lists_isEmpty")}
     ${block("lists_has", value("VALUE", shadowText()))}
-    ${block("lists_indexOf")}
+    ${block("lists_indexOf", value("FIND", shadowText()))}
     ${block(
       "lists_find",
       value("item", shadow("lists_filter_item")),
-      value("method", block("logic_compare", field("OP", "EQ"))),
+      value("method", block("logic_compare", field("OP", "EQ")))
     )}
     ${block("lists_getIndex_modified")}
     ${block("lists_setIndex_modified")}
@@ -208,18 +213,18 @@ const Toolbox = `
     ${block(
       "lists_filter",
       value("item", shadow("lists_filter_item")),
-      value("method", block("logic_compare", field("OP", "EQ"))),
+      value("method", block("logic_compare", field("OP", "EQ")))
     )}
     ${block(
       "lists_map",
       value("item", shadow("lists_filter_item")),
-      value("method", block("lists_filter_item")),
+      value("method", block("lists_filter_item"))
     )}
     ${sep("50")}
     ${block(
       "lists_foreach",
       value("ITEM", shadow("lists_filter_item")),
-      value("INDEX", shadow("lists_foreach_index")),
+      value("INDEX", shadow("lists_foreach_index"))
     )}
   </category>
 
@@ -228,7 +233,7 @@ const Toolbox = `
     ${block(
       "json_key_value_statement",
       value("KEY", shadowText("")),
-      value("VALUE", shadowText("")),
+      value("VALUE", shadowText(""))
     )}
     ${sep("50")}
     ${block("json_length")}
@@ -238,7 +243,7 @@ const Toolbox = `
     ${block("json_set_return", value("KEY", shadowText("key")), value("VALUE", shadowText("val")))}
     ${block("json_delete_return", value("KEY", shadowText("key")))}
     ${block("json_property_list")}
-    ${block("json_parse")}
+    ${block("json_parse", value("INPUT", shadowText("{}")))}
     ${block("json_clone")}
   </category>
 

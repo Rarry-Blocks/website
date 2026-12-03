@@ -21,7 +21,10 @@ function clone(generator, code) {
   return `${fn}(${code})`;
 }
 function setAndReturn(generator, code) {
-  const temp = generator.nameDB_.getDistinctName(name, Blockly.Names.NameType.VARIABLE);
+  const temp = generator.nameDB_.getDistinctName(
+    name,
+    Blockly.Names.NameType.VARIABLE
+  );
   const fn = generator.provideFunction_("objectSetAndReturn", [
     `function ${generator.FUNCTION_NAME_PLACEHOLDER_}(obj, key, val) {`,
     `  if (typeof obj !== "object" || obj == null) return Object.create(null);`,
@@ -33,7 +36,10 @@ function setAndReturn(generator, code) {
   return `${fn}(${code})`;
 }
 function deleteAndReturn(generator, code) {
-  const temp = generator.nameDB_.getDistinctName(name, Blockly.Names.NameType.VARIABLE);
+  const temp = generator.nameDB_.getDistinctName(
+    name,
+    Blockly.Names.NameType.VARIABLE
+  );
   const fn = generator.provideFunction_("objectDeleteAndReturn", [
     `function ${generator.FUNCTION_NAME_PLACEHOLDER_}(obj, key) {`,
     `  if (typeof obj !== "object" || obj == null) return Object.create(null);`,
@@ -57,7 +63,8 @@ Blockly.Blocks["json_length"] = {
 
 javascriptGenerator.forBlock["json_length"] = function (block, generator) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
 
   const safe = assure(generator, obj);
   return [`Object.keys(${safe}).length`, Order.MEMBER];
@@ -76,7 +83,8 @@ Blockly.Blocks["json_isEmpty"] = {
 
 javascriptGenerator.forBlock["json_isEmpty"] = function (block, generator) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
 
   const safe = assure(generator, obj);
   return [`Object.keys(${safe}).length === 0`, Order.EQUALITY];
@@ -95,7 +103,8 @@ Blockly.Blocks["json_get"] = {
 
 javascriptGenerator.forBlock["json_get"] = function (block, generator) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
   const key = javascriptGenerator.valueToCode(block, "KEY", Order.NONE) || '""';
 
   const safe = assure(generator, obj);
@@ -155,15 +164,19 @@ Blockly.Blocks["json_set_return"] = {
     this.setInputsInline(true);
     this.setOutput(true, "Object");
     this.setStyle("json_blocks");
-    this.setTooltip("Sets a value to a key in an object and returns the object.");
+    this.setTooltip(
+      "Sets a value to a key in an object and returns the object."
+    );
   }
 };
 
 javascriptGenerator.forBlock["json_set_return"] = function (block, generator) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
   const key = javascriptGenerator.valueToCode(block, "KEY", Order.NONE) || '""';
-  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "null";
+  const value =
+    javascriptGenerator.valueToCode(block, "VALUE", Order.NONE) || "null";
 
   const code = setAndReturn(generator, [obj, key, value].join(","));
   return [code, Order.NONE];
@@ -180,9 +193,13 @@ Blockly.Blocks["json_delete_return"] = {
   }
 };
 
-javascriptGenerator.forBlock["json_delete_return"] = function (block, generator) {
+javascriptGenerator.forBlock["json_delete_return"] = function (
+  block,
+  generator
+) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
   const key = javascriptGenerator.valueToCode(block, "KEY", Order.NONE) || '""';
 
   const code = deleteAndReturn(generator, [obj, key].join(","));
@@ -214,8 +231,10 @@ Blockly.Blocks["json_key_value"] = {
 };
 
 javascriptGenerator.forBlock["json_key_value"] = function (block) {
-  const keyCode = javascriptGenerator.valueToCode(block, "KEY", Order.NONE) || '""';
-  const valCode = javascriptGenerator.valueToCode(block, "VALUE", Order.ATOMIC) || "null";
+  const keyCode =
+    javascriptGenerator.valueToCode(block, "KEY", Order.NONE) || '""';
+  const valCode =
+    javascriptGenerator.valueToCode(block, "VALUE", Order.ATOMIC) || "null";
   const code = `${keyCode}: ${valCode}`;
   return [code, Order.ATOMIC];
 };
@@ -330,7 +349,9 @@ Blockly.Blocks["json_create_container"] = {
     this.appendDummyInput().appendField("object");
     this.appendStatementInput("STACK");
     this.setStyle("json_blocks");
-    this.setTooltip("Add, remove, or reorder sections to configure this object block.");
+    this.setTooltip(
+      "Add, remove, or reorder sections to configure this object block."
+    );
     this.contextMenu = false;
   }
 };
@@ -338,7 +359,11 @@ Blockly.Blocks["json_create_container"] = {
 javascriptGenerator.forBlock["json_create"] = function (block) {
   const entries = [];
   for (let i = 0; i < block.itemCount_; i++) {
-    const pairCode = javascriptGenerator.valueToCode(block, "ADD" + i, Order.NONE);
+    const pairCode = javascriptGenerator.valueToCode(
+      block,
+      "ADD" + i,
+      Order.NONE
+    );
     if (pairCode) {
       entries.push(pairCode || "");
     }
@@ -377,7 +402,8 @@ Blockly.Blocks["json_key_value_statement"] = {
 
 javascriptGenerator.forBlock["json_key_value_statement"] = function (block) {
   const key = javascriptGenerator.valueToCode(block, "KEY", Order.ATOMIC) || "";
-  const value = javascriptGenerator.valueToCode(block, "VALUE", Order.ATOMIC) || "null";
+  const value =
+    javascriptGenerator.valueToCode(block, "VALUE", Order.ATOMIC) || "null";
 
   if (key) return `[${key}]:${value},\n`;
   else return "";
@@ -385,7 +411,9 @@ javascriptGenerator.forBlock["json_key_value_statement"] = function (block) {
 
 Blockly.Blocks["json_has_key"] = {
   init: function () {
-    this.appendValueInput("OBJECT").setCheck("Object").appendField("does object");
+    this.appendValueInput("OBJECT")
+      .setCheck("Object")
+      .appendField("does object");
     this.appendValueInput("KEY").setCheck("String").appendField("have");
     this.setOutput(true, "Boolean");
     this.setInputsInline(true);
@@ -396,7 +424,8 @@ Blockly.Blocks["json_has_key"] = {
 
 javascriptGenerator.forBlock["json_has_key"] = function (block, generator) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
   const key = javascriptGenerator.valueToCode(block, "KEY", Order.NONE) || '""';
 
   const safe = assure(generator, obj);
@@ -422,9 +451,13 @@ Blockly.Blocks["json_property_list"] = {
   }
 };
 
-javascriptGenerator.forBlock["json_property_list"] = function (block, generator) {
+javascriptGenerator.forBlock["json_property_list"] = function (
+  block,
+  generator
+) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
   const mode = block.getFieldValue("MODE");
 
   const safe = assure(generator, obj);
@@ -445,7 +478,7 @@ Blockly.Blocks["json_parse"] = {
       ["text from object", "STRINGIFY"],
       ["pretty text from object", "PRETTY"]
     ]);
-    dropdown.setValidator(newMode => {
+    dropdown.setValidator((newMode) => {
       this.updateType_(newMode);
     });
 
@@ -482,12 +515,18 @@ Blockly.Blocks["json_parse"] = {
         }
       }
     }
+    const inputConnection = this.getInput("INPUT");
     if (newMode === "PARSE") {
       this.outputConnection.setCheck("Object");
-      this.getInput("INPUT").setCheck("String");
+      inputConnection.setCheck("String");
+      inputConnection.setShadowDom(
+        xmlUtils.textToDom(
+          '<shadow type="text"><field name="TEXT">{}</field></shadow>'
+        )
+      );
     } else {
       this.outputConnection.setCheck("String");
-      this.getInput("INPUT").setCheck("Object");
+      inputConnection.setCheck("Object");
     }
   },
   mutationToDom: function () {
@@ -507,7 +546,8 @@ Blockly.Blocks["json_parse"] = {
 };
 
 javascriptGenerator.forBlock["json_parse"] = function (block) {
-  const input = javascriptGenerator.valueToCode(block, "INPUT", Order.ATOMIC) || "null";
+  const input =
+    javascriptGenerator.valueToCode(block, "INPUT", Order.ATOMIC) || "null";
   const mode = block.getFieldValue("MODE");
 
   let code = "";
@@ -519,7 +559,9 @@ javascriptGenerator.forBlock["json_parse"] = function (block) {
 
 Blockly.Blocks["json_clone"] = {
   init: function () {
-    this.appendValueInput("OBJECT").setCheck("Object").appendField("clone object");
+    this.appendValueInput("OBJECT")
+      .setCheck("Object")
+      .appendField("clone object");
     this.setOutput(true, "Object");
     this.setStyle("json_blocks");
     this.setTooltip("Creates a duplicate of an object.");
@@ -528,7 +570,8 @@ Blockly.Blocks["json_clone"] = {
 
 javascriptGenerator.forBlock["json_clone"] = function (block, generator) {
   const obj =
-    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) || "Object.create(null)";
+    javascriptGenerator.valueToCode(block, "OBJECT", Order.NONE) ||
+    "Object.create(null)";
 
   return [clone(generator, obj), Order.FUNCTION_CALL];
 };
