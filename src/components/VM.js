@@ -7,6 +7,10 @@ export class Thread {
     this.generator = generatorFunc(this);
   }
 
+  getVars() {
+    return Array.from(this.variables);
+  }
+
   getVar(name) {
     return this.variables.get(name);
   }

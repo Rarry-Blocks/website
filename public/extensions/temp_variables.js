@@ -1,11 +1,9 @@
 Rarry.registerExtension({
   id: "temporaryVars",
-
   category: {
     name: "Temp Variables",
     color: "#e4945f"
   },
-
   blocks: [
     {
       id: "set",
@@ -14,7 +12,12 @@ Rarry.registerExtension({
       tooltip: "Set a temporary variable for this thread.",
       fields: {
         NAME: { kind: Rarry.InputType.VALUE, type: "String", default: "myVar" },
-        VALUE: { kind: Rarry.InputType.VALUE, type: null, default: "" }
+        VALUE: {
+          kind: Rarry.InputType.VALUE,
+          type: null,
+          default: "",
+          shadow: "String"
+        }
       }
     },
     {
@@ -37,6 +40,14 @@ Rarry.registerExtension({
       }
     },
     {
+      id: "getVars",
+      type: Rarry.BlockType.OUTPUT,
+      outputType: "Array",
+      text: "list variables",
+      tooltip: "Get a list of all temporary variables for this thread."
+    },
+    "---",
+    {
       id: "exists",
       type: Rarry.BlockType.OUTPUT,
       outputType: "Boolean",
@@ -58,39 +69,42 @@ Rarry.registerExtension({
     {
       id: "clearAll",
       type: Rarry.BlockType.STATEMENT,
-      text: "clear all variables",
-      tooltip: "Delete every temporary variable on this thread.",
-      fields: {}
+      text: "delete all variables",
+      tooltip: "Delete every temporary variable on this thread."
     }
   ],
 
   code: {
     set({ NAME, VALUE }, currentThread) {
       if (NAME == null) return;
-      currentThread?.setVar(NAME, VALUE ?? "");
+      currentThread.setVar(NAME, VALUE ?? "");
     },
 
     change({ NAME, AMOUNT }, currentThread) {
       if (NAME == null) return;
-      const current = Number(currentThread?.getVar(NAME)) || 0;
-      currentThread?.setVar(NAME, current + (Number(AMOUNT) || 0));
+      const current = Number(currentThread.getVar(NAME)) || 0;
+      currentThread.setVar(NAME, current + (Number(AMOUNT) || 0));
     },
 
     get({ NAME }, currentThread) {
-      return currentThread?.getVar(NAME) ?? "";
+      return currentThread.getVar(NAME) ?? "";
     },
 
     delete({ NAME }, currentThread) {
       if (NAME == null) return;
-      currentThread?.deleteVar(NAME);
+      currentThread.deleteVar(NAME);
     },
 
     exists({ NAME }, currentThread) {
-      return currentThread?.hasVar(NAME) ?? false;
+      return currentThread.hasVar(NAME) || false;
     },
 
     clearAll({}, currentThread) {
-      currentThread?.clearVars();
+      currentThread.clearVars();
+    },
+
+    getVars({}, currentThread) {
+      return currentThread.getVars();
     }
   }
 });

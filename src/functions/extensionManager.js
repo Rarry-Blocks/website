@@ -144,8 +144,18 @@ function buildCategoryElement(category) {
 function registerBlocks(id, blocks, categoryColor, categoryEl) {
   const blockDefs = {};
 
+  if (!categoryEl)
+    throw new Error(
+      `Cannot register blocks for extension "${id}" without a category`
+    );
+
   for (const blockDef of blocks) {
-    if (!blockDef?.id) {
+    if (typeof blockDef === "string" && blockDef.trim().startsWith("---")) {
+      const sep = document.createElement("sep");
+      sep.setAttribute("gap", "50");
+      categoryEl.appendChild(sep);
+      continue;
+    } else if (!blockDef?.id) {
       console.warn("Skipped block with no ID:", blockDef);
       continue;
     }
@@ -195,7 +205,7 @@ function registerBlocks(id, blocks, categoryColor, categoryEl) {
       }
     };
 
-    categoryEl?.appendChild(buildBlockElement(blockType, blockDef.fields));
+    categoryEl.appendChild(buildBlockElement(blockType, blockDef.fields));
   }
 
   return blockDefs;
@@ -344,25 +354,6 @@ export async function registerExtension(
       const descriptor = consumePendingDescriptor();
 
       if (descriptor) {
-        registerExtensionFromDescriptor(descriptor, codeString, true, meta);
-        return Promise.resolve();
-      }
-
-      const ExtensionClass = eval(`(${codeString})`);
-      if (typeof ExtensionClass === "function") {
-        console.warn(
-          "Class-based extensions are deprecated. Use Rarry.registerExtension() instead."
-        );
-        const ext = new ExtensionClass();
-        const id = ext.id ?? ext.constructor.name;
-        const descriptor = {
-          id,
-          category: ext.registerCategory?.(),
-          shapes: ext.registerShapes?.(),
-          notches: ext.registerNotches?.(),
-          blocks: ext.registerBlocks?.(),
-          code: ext.registerCode?.()
-        };
         registerExtensionFromDescriptor(descriptor, codeString, true, meta);
         return Promise.resolve();
       }
