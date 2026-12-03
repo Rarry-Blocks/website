@@ -180,10 +180,10 @@ const Toolbox = `
     ${block("system_current_time")}
     ${block(
       "system_distance_direction",
-      value("X1", shadow("get_position", field("MENU", "x"))),
-      value("Y1", shadow("get_position", field("MENU", "y"))),
-      value("X2", shadowNumber()),
-      value("Y2", shadowNumber())
+      value("X1", shadowNumber(0)),
+      value("Y1", shadowNumber(0)),
+      value("X2", shadowNumber(50)),
+      value("Y2", shadowNumber(50))
     )}
     ${sep("50")}
     ${block("system_sprite_property", value("ID", shadow("system_sprites_menu")))}
