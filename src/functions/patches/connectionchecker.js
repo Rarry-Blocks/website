@@ -6,7 +6,7 @@ export class CustomChecker extends Blockly.ConnectionChecker {
       return false;
     }
 
-    if (this.violatesExclusivity(a, b) || this.violatesExclusivity(b, a)) {
+    if (this.violatesExclusivity(a) || this.violatesExclusivity(b)) {
       return false;
     }
 
@@ -29,7 +29,7 @@ export class CustomChecker extends Blockly.ConnectionChecker {
     return super.canConnect(a, b, isDragging, opt_distance);
   }
 
-  violatesExclusivity(conn, target) {
+  violatesExclusivity(conn) {
     const block = conn.getSourceBlock();
     if (!block) {
       return false;

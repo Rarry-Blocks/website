@@ -11,5 +11,9 @@ export default defineConfig([
     plugins: { js },
     extends: ["js/recommended"],
     languageOptions: { globals: globals.browser }
+  },
+  {
+    files: ["public/extensions/**/*.{js,mjs,cjs}"],
+    rules: { "no-undef": "off" }
   }
 ]);

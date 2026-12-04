@@ -99,11 +99,11 @@ Rarry.registerExtension({
       return currentThread.hasVar(NAME) || false;
     },
 
-    clearAll({}, currentThread) {
+    clearAll(_args, currentThread) {
       currentThread.clearVars();
     },
 
-    getVars({}, currentThread) {
+    getVars(_args, currentThread) {
       return currentThread.getVars();
     }
   }

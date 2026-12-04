@@ -497,7 +497,7 @@ Blockly.Blocks["lists_setIndex_modified"] = {
     try {
       this.moveInputBefore("AT", "TO");
       if (this.getInput("ORDINAL")) this.moveInputBefore("ORDINAL", "TO");
-    } catch (e) {}
+    } catch { /* empty */}
   },
 };
 
