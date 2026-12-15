@@ -1,3 +1,7 @@
+/**
+ * Creates a new store.
+ * @param {object} initial Initial values.
+ */
 export function createStore(initial) {
   const state = { ...initial };
   const listeners = {};

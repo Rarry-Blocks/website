@@ -106,8 +106,7 @@ export const projectAPI = {
     return projectSettings;
   },
   set settings(value) {
-    // Settings missing from the loaded project fall back to their defaults
-    // instead of keeping the previous project's values.
+    // Settings missing fall back to their defaults.
     for (const [key, val] of Object.entries({
       ...defaultProjectSettings,
       ...value
@@ -442,6 +441,11 @@ workspace.registerToolboxCategoryCallback(
 
 export const spriteManager = new SpriteManager(app);
 
+/**
+ * Creates a sprite and sets it as the active sprite.
+ * @param {string} id The ID of the sprite.
+ * @param {boolean} emit Whether to emit this event to other users.
+ */
 export function addSprite(id, emit = false) {
   const texture = Texture.from("./icons/ddededodediamante.png", {
     crossorigin: true
@@ -469,6 +473,11 @@ export function addSprite(id, emit = false) {
   return sprite;
 }
 
+/**
+ * Deletes a sprite and all of it clones.
+ * @param {string} id The ID of the sprite.
+ * @param {boolean} emit Whether to emit this event to other users.
+ */
 export function deleteSprite(id, emit = false) {
   const sprite = spriteManager.get(id);
   if (!sprite) return;

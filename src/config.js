@@ -1,3 +1,4 @@
+// These words are reserved to avoid collisions, variables can't be named these.
 const keywords = new Set([
   "break", "case", "catch", "class", "const", "continue", "debugger",
   "default", "delete", "do", "else", "export", "extends", "finally",
@@ -12,6 +13,7 @@ const engine = new Set([
   "implements", "interface", "package", "private", "protected", "public",
   "static",
 ]);
+// End of reserved words.
 
 const localhost = window.location.hostname === "localhost";
 
