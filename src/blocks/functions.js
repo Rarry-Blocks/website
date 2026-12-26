@@ -28,8 +28,11 @@ function findDuplicateArgNames(types, names) {
   return duplicates;
 }
 
-function isValidIdentifier(name) {
-  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
+function encodeName(name) {
+  return String(name).replace(
+    /[^A-Za-z0-9]/gu,
+    (ch) => `$${ch.codePointAt(0).toString(16)}$`
+  );
 }
 
 Blockly.Blocks["functions_argument_block"] = {
@@ -310,7 +313,7 @@ Blockly.Blocks["functions_definition"] = {
       const type = newTypes[i];
       const name = newNames[i];
       if (type !== "label") {
-        if (!isValidIdentifier(name)) {
+        if (!String(name ?? "").trim()) {
           invalid.push(i);
         }
       }
@@ -685,18 +688,18 @@ Blockly.Blocks["functions_return"] = {
 };
 
 javascriptGenerator.forBlock["functions_argument_block"] = block => [
-  "__" + block.argType_ + "_" + block.argName_,
+  "__" + block.argType_ + "_" + encodeName(block.argName_),
   Order.NONE
 ];
 
 javascriptGenerator.forBlock["functions_statement_argument_block"] = block =>
-  "yield* __statement_" + block.argName_ + "();\n";
+  "yield* __statement_" + encodeName(block.argName_) + "();\n";
 
 javascriptGenerator.forBlock["functions_definition"] = function (block, generator) {
   const params = block.argTypes_
     .map((type, i) => {
       if (type === "label") return null;
-      return "__" + type + "_" + block.argNames_[i];
+      return "__" + type + "_" + encodeName(block.argNames_[i]);
     })
     .filter(Boolean);
 

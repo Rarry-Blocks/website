@@ -323,15 +323,11 @@ workspace.registerToolboxCategoryCallback("GLOBAL_VARIABLES", function () {
   return xmlList;
 });
 
-function isValidIdentifier(name) {
-  return !name.startsWith("__") && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
-}
-
 function makeUniqueName(base) {
   let name = base;
   let count = 0;
 
-  while (name in projectVariables || config.reservedWords.all.includes(name)) {
+  while (Object.hasOwn(projectVariables, name)) {
     count++;
     name = `${base}${count}`;
   }
@@ -349,8 +345,9 @@ async function addGlobalVariable(name, emit = false) {
   if (!name) return;
 
   name = name.trim();
-  if (!isValidIdentifier(name)) {
-    Blockly.dialog.alert("Invalid variable name");
+  // Stuff like __proto__ may do evil stuff
+  if (name.startsWith("_")) {
+    Blockly.dialog.alert("Invalid variable name. Variables must not start with underscores.");
     return;
   }
 
