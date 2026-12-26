@@ -389,7 +389,12 @@ html.dark .blocklyToolboxCategory.blocklyToolboxSelected {
 
 .blocklyDialog {
   margin: auto;
-  border-color: var(--dark-light);
+  box-shadow: none;
+  border-radius: 0.5rem;
+}
+
+.blocklyDialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
 }
 
 form.blocklyDialogForm {

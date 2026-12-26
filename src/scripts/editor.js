@@ -339,19 +339,25 @@ function makeUniqueName(base) {
   return name;
 }
 
-function addGlobalVariable(name, emit = false) {
-  if (!name) name = prompt("New variable name:");
+async function addGlobalVariable(name, emit = false) {
+  if (!name)
+    name = await new Promise((resolve) =>
+      Blockly.dialog.prompt("New variable name:", "", (newValue) =>
+        resolve(newValue)
+      )
+    );
   if (!name) return;
 
   name = name.trim();
-
   if (!isValidIdentifier(name)) {
-    alert("Invalid variable name");
+    Blockly.dialog.alert("Invalid variable name");
     return;
   }
 
   const finalName = makeUniqueName(name);
   projectVariables[finalName] = 0;
+
+  workspace.refreshToolboxSelection();
 
   if (emit && currentSocket && currentRoom) {
     currentSocket.emit("projectUpdate", {
@@ -377,8 +383,9 @@ export function deleteVariable(name, emit = false) {
   }
 }
 
-workspace.registerButtonCallback("ADD_GLOBAL_VARIABLE", () =>
-  addGlobalVariable(null, true)
+workspace.registerButtonCallback(
+  "ADD_GLOBAL_VARIABLE",
+  async () => await addGlobalVariable(null, true)
 );
 
 function dynamicFunctionsCategory(workspace) {
@@ -874,7 +881,7 @@ async function loadProject(ev) {
 async function handleProjectData(data) {
   if (!data || typeof data !== "object") {
     console.error("Invalid project data:", data);
-    alert("Invalid project data.");
+    Blockly.dialog.alert("Invalid project data.");
     return;
   }
 
