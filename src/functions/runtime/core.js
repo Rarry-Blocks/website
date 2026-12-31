@@ -1,13 +1,6 @@
-import {
-  app,
-  keysPressed,
-  mouseButtonsPressed,
-  projectBlockValues,
-  projectVariables,
-  spriteManager,
-  stopProject,
-  vm
-} from "../../scripts/editor";
+import { app, vm } from "../../engine/core.js";
+import { keysPressed, mouseButtonsPressed, projectBlockValues, projectVariables, actions } from "../../engine/state.js";
+import { spriteManager } from "../../components/Sprite.js";
 import { extensionBridges, extensions } from "../extensionManager";
 
 export function createCore({
@@ -129,7 +122,7 @@ export function createCore({
     listKeysPressed,
     projectTime,
     setClickResult,
-    stopProject,
+    stopProject: () => actions.stopProject(),
     stopSprite,
     stopped,
     wait,

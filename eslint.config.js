@@ -7,10 +7,13 @@ export default defineConfig([
     ignores: ["node_modules/", "build/", "dist/"]
   },
   {
-    files: ["**/*.{js,mjs,cjs}"],
+    files: ["**/*.{js,mjs,cjs,jsx}"],
     plugins: { js },
     extends: ["js/recommended"],
-    languageOptions: { globals: globals.browser }
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } }
+    }
   },
   {
     files: ["public/extensions/**/*.{js,mjs,cjs}"],

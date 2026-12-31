@@ -1,4 +1,4 @@
-import { playingSounds } from "../../../scripts/editor";
+import { playingSounds } from "../../../engine/state.js";
 
 export function install({ getTargetData, stopped }) {
   const soundState = { volume: 100, speed: 100 };

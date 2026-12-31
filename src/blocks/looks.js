@@ -1,6 +1,6 @@
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
-import { getActiveSpriteStuff } from "../scripts/editor";
+import { getActiveSpriteStuff } from "../engine/state.js";
 
 Blockly.Blocks["say_message"] = {
   init: function () {

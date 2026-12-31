@@ -1,7 +1,8 @@
-import { eventRegistry, vm } from "../scripts/editor";
+import { eventRegistry } from "../engine/state.js";
+import { vm } from "../engine/core.js";
 import { createRuntime } from "./runtime";
 
-const FACTORY_CACHE_LIMIT = 64;
+const factoryCacheLimit = 32;
 const factoryCache = new Map();
 
 function compile(code) {
@@ -10,7 +11,7 @@ function compile(code) {
 
   const factory = new Function("runtime", `"use strict";\n${code}`);
 
-  if (factoryCache.size >= FACTORY_CACHE_LIMIT) factoryCache.clear();
+  if (factoryCache.size >= factoryCacheLimit) factoryCache.clear();
   factoryCache.set(code, factory);
 
   return factory;
@@ -19,11 +20,11 @@ function compile(code) {
 export function triggerCloneEvents(clone) {
   const rootId = clone.root ? clone.root.id : clone.id;
 
-  const entries = eventRegistry.clone.filter(entry => {
+  const entries = eventRegistry.clone.filter((entry) => {
     return entry.spriteId === rootId;
   });
 
-  entries.forEach(entry => {
+  entries.forEach((entry) => {
     vm.execute(entry.generatorFunc, clone);
   });
 }
@@ -34,14 +35,14 @@ export function runCodeWithFunctions({
   spriteData,
   signal,
   clickRunMode = false,
-  onClickResult = null,
+  onClickResult = null
 }) {
   const runtime = createRuntime({
     spriteData,
     signal,
     projectStartedTime,
     clickRunMode,
-    onClickResult,
+    onClickResult
   });
 
   if (import.meta.env.DEV) {

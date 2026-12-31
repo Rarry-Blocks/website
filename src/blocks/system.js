@@ -1,6 +1,6 @@
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
-import { spriteManager } from "../scripts/editor";
+import { spriteManager } from "../components/Sprite.js";
 
 const normalKeys = [
   ..."abcdefghijklmnopqrstuvwxyz",

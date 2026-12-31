@@ -4,7 +4,8 @@ import { save as tauriSave } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { compressAudio, compressImage } from "../../lib/compress.js";
 import { showNotification } from "../../lib/popup.js";
-import { app, setLoading } from "../editor.js";
+import { app } from "../../engine/core.js";
+import { setLoading } from "../../scripts/editor.js";
 
 const isDesktop = window.__TAURI_INTERNALS__ !== undefined;
 

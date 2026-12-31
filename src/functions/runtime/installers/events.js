@@ -1,4 +1,6 @@
-import { eventRegistry, spriteManager, vm } from "../../../scripts/editor";
+import { eventRegistry } from "../../../engine/state.js";
+import { spriteManager } from "../../../components/Sprite.js";
+import { vm } from "../../../engine/core.js";
 
 export function install({
   spriteData,

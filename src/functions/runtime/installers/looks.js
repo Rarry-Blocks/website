@@ -1,5 +1,6 @@
 import { Container, Graphics, Text, TextStyle } from "pixi.js-legacy";
-import { app, calculateBubblePosition } from "../../../scripts/editor";
+import { app } from "../../../engine/core.js";
+import { calculateBubblePosition } from "../../../engine/state.js";
 
 const BUBBLE_PADDING = 10;
 const BUBBLE_TAIL_HEIGHT = 15;
