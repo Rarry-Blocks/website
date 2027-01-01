@@ -29,6 +29,7 @@
     "blockly": "^13.3.0",
     "js-md5": "^0.8.3",
     "jszip": "^3.10.1",
+    "mime": "^4.1.2",
     "pixi.js-legacy": "^7.4.3",
     "preact": "^11.3.0",
     "preact-iso": "^2.12.2",

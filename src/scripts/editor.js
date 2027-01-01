@@ -22,7 +22,6 @@ import {
   setupSettingsButton
 } from "../functions/theme.js";
 import { escapeHtml, isUrl } from "../lib/utils.js";
-import { compressAudio } from "../lib/compress.js";
 import { showNotification, Popup } from "../lib/popup.js";
 import { startDiscordPresence } from "../lib/discordPresence.js";
 import { startupUpdateCheck } from "../lib/updater.js";
@@ -1320,8 +1319,7 @@ export async function addSoundFromFile(e) {
 
   const reader = new FileReader();
   reader.onload = async () => {
-    let dataURL = reader.result;
-    dataURL = await compressAudio(dataURL);
+    const dataURL = reader.result;
 
     let baseName = file.name.split(".")[0];
     let uniqueName = baseName;
