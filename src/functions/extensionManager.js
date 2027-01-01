@@ -1,7 +1,8 @@
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
 import { Container, Text, TextStyle } from "pixi.js-legacy";
-import { activeExtensions, app, workspace } from "../scripts/editor";
+import { activeExtensions, workspace } from "../engine/state.js";
+import { app } from "../engine/core.js";
 import { DuplicateOnDrag } from "./patches/block";
 import { customShapeRegistry, customNotchRegistry } from "./render";
 import { ExtensionBridge } from "../components/extensions/bridge";

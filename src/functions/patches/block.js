@@ -62,9 +62,9 @@ export class DuplicateOnDrag extends Blockly.dragging.BlockDragStrategy {
   }
 }
 
-Blockly.BlockSvg.prototype.duplicateOnDrag_ = false;
+Blockly.Block.prototype.duplicateOnDrag_ = false;
 
-Blockly.BlockSvg.prototype.setDuplicateOnDrag = function (value) {
+Blockly.Block.prototype.setDuplicateOnDrag = function (value) {
   if (!this.setDragStrategy) return;
 
   this.duplicateOnDrag_ = value;
@@ -75,11 +75,11 @@ Blockly.BlockSvg.prototype.setDuplicateOnDrag = function (value) {
   }
 };
 
-Blockly.BlockSvg.prototype.canDuplicateOnDrag = function () {
+Blockly.Block.prototype.canDuplicateOnDrag = function () {
   return this.duplicateOnDrag_ && this.isShadow();
 };
 
-// Overrides Blockly 13.3 (PR #9538, "Don't select shadow blocks on click")
+// overrides Blockly 13.3 (PR #9538, "Don't select shadow blocks on click")
 const ogHandleWsStart = Blockly.Gesture.prototype.handleWsStart;
 Blockly.Gesture.prototype.handleWsStart = function (e, ws) {
   ogHandleWsStart.call(this, e, ws);

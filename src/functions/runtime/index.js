@@ -1,4 +1,4 @@
-import { vm } from "../../scripts/editor";
+import { vm } from "../../engine/core.js";
 import { coreGlobals, createCore } from "./core";
 
 const installerModules = import.meta.glob("./installers/*.js", { eager: true });

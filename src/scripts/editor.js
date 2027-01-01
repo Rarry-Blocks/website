@@ -7,7 +7,7 @@ Blockly.setLocale(En);
 import.meta.glob("../blocks/**/*.js", { eager: true });
 import { javascriptGenerator } from "blockly/javascript";
 
-import { Application, Graphics, Texture } from "pixi.js-legacy";
+import { Texture } from "pixi.js-legacy";
 import { io } from "socket.io-client";
 
 import "../functions/patches/checkbox.js";
@@ -22,39 +22,102 @@ import {
   setupSettingsButton
 } from "../functions/theme.js";
 import { escapeHtml, isUrl } from "../lib/utils.js";
-import { compressAudio } from "../lib/compress.js";
 import { showNotification, Popup } from "../lib/popup.js";
 import { startDiscordPresence } from "../lib/discordPresence.js";
 import { startupUpdateCheck } from "../lib/updater.js";
 
-import { Costume, Sound, Sprite, SpriteManager } from "../components/Sprite.js";
+import { Costume, Sound, Sprite } from "../components/Sprite.js";
 import { SpriteChangeEvents } from "../functions/patches.js";
 import { loadExtensionFromSource } from "../functions/extensionLoader.js";
 import { runCodeWithFunctions } from "../functions/runCode.js";
 
 import builtInExtensions from "../functions/builtInExtensions.js";
 import config from "../config";
-import { VM } from "../components/VM.js";
 import CustomRenderer from "../functions/render.js";
-import {
-  renderSpritesList,
-  renderCostumesList,
-  renderSoundsList,
-  renderSpriteInfo,
-  resetSpriteInfo,
-  updateSpriteInfoValues,
-  spriteToImage
-} from "./editor/ui.js";
+import { spriteToImage } from "./editor/ui.js";
 import {
   saveProject as apiSaveProject,
   loadProjectFile,
   compressData,
   decompressData
 } from "./editor/project.js";
-import { store } from "../store/state.js";
-import { setupSubscriptions } from "../store/subscriptions.js";
+import { effect } from "@preact/signals";
+import {
+  projectName,
+  sprites,
+  activeTab,
+  isRunning,
+  isFullscreen,
+  activeSprite as activeSpriteSignal,
+  spriteInfoRevision,
+  costumesRevision,
+  soundsRevision,
+  extensionsOpen,
+  extensionsRevision,
+  collaborators,
+  isHost,
+  invitesEnabled,
+  resetSignals
+} from "../store/state.js";
+import { stopSoundPreviews } from "../components/editor/soundPreview.js";
 
-const loadingScreen = document.getElementById("editor-loading");
+import { app, vm, createApp, destroyApp } from "../engine/core.js";
+import {
+  projectSettings,
+  projectAPI,
+  resetProjectSettings
+} from "../engine/settings.js";
+import {
+  actions,
+  workspace,
+  setWorkspace,
+  currentSocket,
+  currentRoom,
+  setCurrentSocket,
+  setCurrentRoom,
+  penGraphics,
+  createPenGraphics,
+  projectVariables,
+  activeSprite,
+  setProjectVariables,
+  setActiveSpriteState,
+  deleteVariable,
+  calculateBubblePosition,
+  keysPressed,
+  mouseButtonsPressed,
+  playingSounds,
+  eventRegistry,
+  activeExtensions,
+  resetEngineState
+} from "../engine/state.js";
+import { extensions, extensionBridges } from "../functions/extensionManager.js";
+import { spriteManager } from "../components/Sprite.js";
+
+// these are set by startEditor
+let loadingScreen,
+  currentSocketPromise,
+  wrapper,
+  stageContainer,
+  blockRunBubble,
+  snapToGrid,
+  scrollbars,
+  sounds,
+  isDark,
+  blocklyDiv,
+  toolbox,
+  injected,
+  workspaceObserver,
+  currentRunController,
+  currentClickRunController,
+  _activeEventThreadsCount,
+  activeEventThreads,
+  runningScripts,
+  accumulator,
+  allowedKeys,
+  urlParams,
+  roomId,
+  ignoredEvents,
+  MAX_ARRAY_ITEMS;
 
 export function setLoading(message) {
   if (loadingScreen) {
@@ -63,92 +126,9 @@ export function setLoading(message) {
   }
 }
 
-setLoading("Initializing editor...");
-
 javascriptGenerator.addReservedWords(config.reservedWords.all.join(","));
 
 window.Blockly = Blockly;
-
-export let currentSocket = null;
-export let currentRoom = null;
-let currentSocketPromise = null;
-let amHost = false;
-let invitesEnabled = true;
-let connectedUsers = [];
-
-const wrapper = document.getElementById("stage-wrapper");
-const stageContainer = document.getElementById("stage");
-const loadInput = document.getElementById("load-input");
-const loadButton = document.getElementById("load-button");
-export const deleteSpriteButton = document.getElementById(
-  "delete-sprite-button"
-);
-export const runButton = document.getElementById("run-button");
-export const tabButtons = document.querySelectorAll(".tab-button");
-export const tabContents = document.querySelectorAll(".tab-content");
-const fullscreenButton = document.getElementById("fullscreen-button");
-
-export const BASE_WIDTH = 700;
-export const BASE_HEIGHT = 400;
-
-export const projectSettings = {
-  fps: 60,
-  stageWidth: BASE_WIDTH,
-  stageHeight: BASE_HEIGHT,
-  cloneLimit: 200,
-  stageColor: "#ffffff"
-};
-
-const defaultProjectSettings = { ...projectSettings };
-
-export const projectAPI = {
-  get settings() {
-    return projectSettings;
-  },
-  set settings(value) {
-    // Settings missing fall back to their defaults.
-    for (const [key, val] of Object.entries({
-      ...defaultProjectSettings,
-      ...value
-    })) {
-      this.updateSetting(key, val);
-    }
-  },
-  updateSetting(key, value) {
-    if (key === "stageColor" && !/^#[0-9a-f]{6}$/i.test(value)) {
-      value = defaultProjectSettings.stageColor;
-    }
-    projectSettings[key] = value;
-
-    if (key === "stageColor") {
-      app.renderer.background.color = value;
-    }
-
-    if (key === "stageWidth" || key === "stageHeight") {
-      app.stageWidth = projectSettings.stageWidth;
-      app.stageHeight = projectSettings.stageHeight;
-      updateStageRatio();
-      resizeCanvas();
-    }
-
-    if (key === "cloneLimit") {
-      spriteManager.cloneLimit = value;
-    }
-  }
-};
-
-export const app = new Application({
-  width: BASE_WIDTH,
-  height: BASE_HEIGHT,
-  backgroundColor: 0xffffff,
-  powerPreference: "high-performance",
-  autoDensity: true,
-  antialias: true
-});
-app.stageWidth = BASE_WIDTH;
-app.stageHeight = BASE_HEIGHT;
-
-let blockRunBubble = null;
 
 export function updateStageRatio() {
   const targetW = projectSettings.stageWidth;
@@ -187,7 +167,7 @@ function calculateWrapperDimensions() {
 }
 
 export function resizeCanvas() {
-  if (!wrapper) return;
+  if (!wrapper || !app) return;
 
   const targetW = projectSettings.stageWidth;
   const targetH = projectSettings.stageHeight;
@@ -206,122 +186,7 @@ export function resizeCanvas() {
   app.stage.y = h / 2;
 }
 
-updateStageRatio();
-requestAnimationFrame(resizeCanvas);
-window.addEventListener("resize", () => {
-  resizeCanvas();
-});
-
-stageContainer.appendChild(app.view);
-
-export let penGraphics;
-function createPenGraphics() {
-  if (penGraphics && !penGraphics._destroyed) return;
-  penGraphics = new Graphics();
-  penGraphics.clear();
-  app.stage.addChildAt(penGraphics, 0);
-}
-createPenGraphics();
-
-export let projectVariables = Object.create(null);
-export let projectBlockValues = Object.create(null);
-export let activeSprite = null;
-export function getActiveSpriteStuff() {
-  return {
-    costumes: activeSprite?.costumes || [],
-    sounds: activeSprite?.sounds || []
-  };
-}
-
 Blockly.blockRendering.register("custom_zelos", CustomRenderer);
-
-const snapToGrid = localStorage.getItem("snapToGrid") === "true";
-const scrollbars = localStorage.getItem("scrollbars") !== "false";
-const sounds = localStorage.getItem("sounds") !== "false";
-const isDark = localStorage.getItem("theme") === "dark";
-
-const blocklyDiv = document.getElementById("blocklyDiv");
-const toolbox = document.getElementById("toolbox");
-toolbox.innerHTML = Toolbox;
-export const workspace = Blockly.inject(blocklyDiv, {
-  toolbox: toolbox,
-  scrollbars,
-  sounds,
-  trashcan: true,
-  renderer: "custom_zelos",
-  theme: isDark ? darkTheme : lightTheme,
-  zoom: {
-    controls: true,
-    wheel: true,
-    startScale: getSetting("zoomStart"),
-    maxScale: Math.max(getSetting("zoomMin"), getSetting("zoomMax")),
-    minScale: Math.min(getSetting("zoomMin"), getSetting("zoomMax")),
-    scaleSpeed: getSetting("zoomSpeed")
-  },
-  grid: {
-    spacing: getSetting("gridSpacing"),
-    length: 3,
-    colour: "#7e7e7e40",
-    snap: snapToGrid
-  }
-});
-
-const workspaceObserver = new ResizeObserver(() =>
-  Blockly.svgResize(workspace)
-);
-workspaceObserver.observe(blocklyDiv);
-
-setupSubscriptions({
-  renderSpritesList,
-  renderCostumesList,
-  renderSoundsList,
-  resetSpriteInfo,
-  workspace,
-  deleteSpriteButton
-});
-
-workspace.registerToolboxCategoryCallback("GLOBAL_VARIABLES", function () {
-  const xmlList = [];
-
-  const button = Blockly.utils.xml.createElement("button");
-  button.setAttribute("text", "Create variable");
-  button.setAttribute("callbackKey", "ADD_GLOBAL_VARIABLE");
-  xmlList.push(button);
-
-  if (Object.keys(projectVariables).length === 0) return xmlList;
-
-  const valueShadow = Blockly.utils.xml.createElement("value");
-  valueShadow.setAttribute("name", "VALUE");
-  const shadow = Blockly.utils.xml.createElement("shadow");
-  shadow.setAttribute("type", "math_number");
-  const field = Blockly.utils.xml.createElement("field");
-  field.setAttribute("name", "NUM");
-  field.textContent = "0";
-  shadow.appendChild(field);
-  valueShadow.appendChild(shadow);
-
-  const set = Blockly.utils.xml.createElement("block");
-  set.setAttribute("type", "set_global_var");
-  set.appendChild(valueShadow.cloneNode(true));
-  xmlList.push(set);
-
-  const change = Blockly.utils.xml.createElement("block");
-  change.setAttribute("type", "change_global_var");
-  change.appendChild(valueShadow);
-  xmlList.push(change);
-
-  for (const name in projectVariables) {
-    const get = Blockly.utils.xml.createElement("block");
-    get.setAttribute("type", "get_global_var");
-    const varField = Blockly.utils.xml.createElement("field");
-    varField.setAttribute("name", "VAR");
-    varField.textContent = name;
-    get.appendChild(varField);
-    xmlList.push(get);
-  }
-
-  return xmlList;
-});
 
 function makeUniqueName(base) {
   let name = base;
@@ -347,7 +212,9 @@ async function addGlobalVariable(name, emit = false) {
   name = name.trim();
   // Stuff like __proto__ may do evil stuff
   if (name.startsWith("_")) {
-    Blockly.dialog.alert("Invalid variable name. Variables must not start with underscores.");
+    Blockly.dialog.alert(
+      "Invalid variable name. Variables must not start with underscores."
+    );
     return;
   }
 
@@ -364,26 +231,6 @@ async function addGlobalVariable(name, emit = false) {
     });
   }
 }
-
-export function deleteVariable(name, emit = false) {
-  if (!Object.hasOwn(projectVariables, name)) return;
-
-  delete projectVariables[name];
-  workspace.refreshToolboxSelection();
-
-  if (emit && currentSocket && currentRoom) {
-    currentSocket.emit("projectUpdate", {
-      roomId: currentRoom,
-      type: "removeVariable",
-      data: name
-    });
-  }
-}
-
-workspace.registerButtonCallback(
-  "ADD_GLOBAL_VARIABLE",
-  async () => await addGlobalVariable(null, true)
-);
 
 function dynamicFunctionsCategory(workspace) {
   const xmlList = [];
@@ -438,13 +285,6 @@ function dynamicFunctionsCategory(workspace) {
   return xmlList;
 }
 
-workspace.registerToolboxCategoryCallback(
-  "FUNCTIONS_CATEGORY",
-  dynamicFunctionsCategory
-);
-
-export const spriteManager = new SpriteManager(app);
-
 /**
  * Creates a sprite and sets it as the active sprite.
  * @param {string} id The ID of the sprite.
@@ -463,7 +303,7 @@ export function addSprite(id, emit = false) {
   if (!activeSprite) {
     setActiveSprite(sprite);
   } else {
-    store.set("spriteVersion", store.get("spriteVersion") + 1);
+    sprites.value = spriteManager.getOriginals();
   }
 
   if (emit && currentSocket && currentRoom) {
@@ -504,13 +344,14 @@ export function deleteSprite(id, emit = false) {
   workspace.clear();
 
   const remaining = spriteManager.getOriginals();
+  sprites.value = remaining;
   setActiveSprite(remaining[0] ?? null);
 }
 
 export function setActiveSprite(sprite) {
+  sprites.value = spriteManager.getOriginals();
   if (activeSprite === sprite) return;
-  activeSprite = sprite;
-  store.set("activeSprite", sprite);
+  setActiveSpriteState(sprite);
   hideBlockRunBubble();
 
   if (!sprite) return;
@@ -528,70 +369,11 @@ export function setActiveSprite(sprite) {
   Blockly.Events.enable();
 }
 
-export function calculateBubblePosition(
-  sprite,
-  bubbleWidth,
-  bubbleHeight,
-  tailHeight = 15
-) {
-  let bubbleX = sprite.x - bubbleWidth / 2;
-  let bubbleY = sprite.y - sprite.height / 2 - bubbleHeight - tailHeight;
-
-  bubbleX = Math.max(
-    Math.min(bubbleX, app.stageWidth / 2),
-    -app.stageWidth / 2 - bubbleWidth
-  );
-  bubbleY = Math.max(
-    Math.min(bubbleY, app.stageHeight / 2 - bubbleHeight),
-    -app.stageHeight / 2
-  );
-
-  return { x: bubbleX, y: bubbleY };
-}
-
-export const vm = new VM();
-
-export const keysPressed = {};
-export const mouseButtonsPressed = {};
-export const playingSounds = new Map();
-
-let currentRunController = null;
-let currentClickRunController = null;
-
-export const eventRegistry = {
-  flag: [],
-  clone: [],
-  key: new Map(),
-  stageClick: [],
-  timer: [],
-  interval: [],
-  custom: new Map()
-};
-
-let _activeEventThreadsCount = 0;
-const activeEventThreads = {};
-
-Object.defineProperty(activeEventThreads, "count", {
-  get() {
-    return _activeEventThreadsCount;
-  },
-  set(value) {
-    _activeEventThreadsCount = Math.max(0, value);
-    updateRunButtonState();
-  }
-});
-
 function updateRunButtonState() {
-  if (runningScripts.length > 0 || activeEventThreads.count > 0) {
-    runButton.classList.add("active");
-  } else {
-    runButton.classList.remove("active");
-  }
+  isRunning.value = runningScripts.length > 0 || activeEventThreads.count > 0;
 }
 
-export const runningScripts = [];
-
-function stopAllScripts() {
+export function stopAllScripts() {
   vm.stopAll();
   accumulator = 0;
 
@@ -654,11 +436,11 @@ export function stopProject() {
   stopAllScripts();
 }
 
-async function runCode() {
+export async function runCode() {
   stopAllScripts();
   await new Promise((r) => requestAnimationFrame(r));
 
-  runButton.classList.add("active");
+  isRunning.value = true;
 
   const controller = new AbortController();
   const signal = controller.signal;
@@ -713,135 +495,6 @@ async function runCode() {
   }
 }
 
-let accumulator = 0;
-
-app.ticker.add(() => {
-  const mainActive =
-    currentRunController && !currentRunController.signal.aborted;
-  const clickActive =
-    currentClickRunController && !currentClickRunController.signal.aborted;
-
-  if (!mainActive && !clickActive) return;
-
-  const targetFPS = projectSettings.fps || 60;
-  const STEP_TIME = 1000 / targetFPS;
-
-  accumulator += app.ticker.deltaMS;
-
-  while (accumulator >= STEP_TIME) {
-    vm.step();
-    accumulator -= STEP_TIME;
-  }
-
-  if (clickActive && !mainActive && vm.threads.length === 0) {
-    currentClickRunController.abort();
-    currentClickRunController = null;
-  }
-
-  updateRunButtonState();
-});
-
-app.view.addEventListener("click", () => {
-  for (const entry of eventRegistry.stageClick) {
-    entry.trigger();
-  }
-});
-
-const allowedKeys = new Set([
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  " ",
-  "Enter",
-  "Escape",
-  ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-]);
-window.addEventListener("keydown", (e) => {
-  const key = e.key;
-  if (!allowedKeys.has(key)) return;
-
-  keysPressed[key] = true;
-
-  if (eventRegistry.key.has("any")) {
-    eventRegistry.key.get("any").forEach((entry) => entry.trigger());
-  }
-
-  if (eventRegistry.key.has(key)) {
-    eventRegistry.key.get(key).forEach((entry) => entry.trigger());
-  }
-});
-
-window.addEventListener("keyup", (e) => {
-  delete keysPressed[e.key];
-});
-
-window.addEventListener("blur", () => {
-  for (const key in keysPressed) {
-    delete keysPressed[key];
-  }
-});
-
-window.addEventListener("mousedown", (e) => {
-  mouseButtonsPressed[e.button] = true;
-});
-window.addEventListener("mouseup", (e) => {
-  mouseButtonsPressed[e.button] = false;
-});
-
-document.getElementById("add-sprite-button").addEventListener("click", () => {
-  let spriteData = addSprite(null, true);
-  setActiveSprite(spriteData);
-});
-
-deleteSpriteButton.addEventListener("click", () =>
-  deleteSprite(activeSprite.id, true)
-);
-
-runButton.addEventListener("click", runCode);
-document
-  .getElementById("stop-button")
-  .addEventListener("click", stopAllScripts);
-
-tabButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    hideBlockRunBubble();
-    const tab = button.dataset.tab;
-    if (tab !== "sounds") {
-      document.querySelectorAll("#sounds-list .button").forEach((i) => {
-        if (i.audio) {
-          i.audio.pause();
-          i.audio.currentTime = 0;
-          i.audio = null;
-          i.src = "icons/play.svg";
-        }
-      });
-    }
-
-    tabButtons.forEach((i) => {
-      i.classList.add("inactive");
-    });
-
-    button.classList.remove("inactive");
-
-    tabContents.forEach((content) => {
-      content.classList.toggle("active", content.id === `${tab}-tab`);
-    });
-
-    if (tab === "code") {
-      setTimeout(() => Blockly.svgResize(workspace), 0);
-    }
-
-    store.set("activeTab", tab);
-  });
-});
-
-function getProjectName() {
-  return String(
-    document.getElementById("project-name-input").value ?? "Untitled"
-  );
-}
-
 function serializeExtensions() {
   return activeExtensions.map((e) => {
     // XMLs for stuff like pen and tween
@@ -854,7 +507,7 @@ function serializeExtensions() {
 
 function getProject() {
   return {
-    projectName: getProjectName(),
+    projectName: projectName.value,
     sprites: spriteManager.toJSON(),
     extensions: serializeExtensions(),
     variables: projectVariables ?? {},
@@ -862,11 +515,11 @@ function getProject() {
   };
 }
 
-async function saveProject() {
+export async function saveProject() {
   await apiSaveProject({ ...getProject(), spriteManager: spriteManager });
 }
 
-async function loadProject(ev) {
+export async function loadProject(ev) {
   const [file] = ev.target.files ?? [];
   if (!file) return;
   await loadProjectFile(file, {
@@ -889,8 +542,7 @@ async function handleProjectData(data) {
       data = { sprites: data, extensions: [] };
     }
 
-    document.getElementById("project-name-input").value =
-      data.projectName ?? "Untitled";
+    projectName.value = String(data.projectName ?? "Untitled");
 
     if (data.extensions) {
       const toLoad = data.extensions.filter(
@@ -924,7 +576,7 @@ async function handleProjectData(data) {
 
     spriteManager.fromJSON(data.sprites);
 
-    if (data.variables) projectVariables = data.variables;
+    if (data.variables) setProjectVariables(data.variables);
     if (data.settings) projectAPI.settings = data.settings;
 
     createPenGraphics();
@@ -936,119 +588,6 @@ async function handleProjectData(data) {
   }
 }
 
-document.getElementById("save-button").addEventListener("click", saveProject);
-
-loadButton.addEventListener("click", () => {
-  loadInput.click();
-});
-loadInput.addEventListener("change", loadProject);
-
-document
-  .getElementById("costume-upload")
-  .addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file || !activeSprite) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const texture = Texture.from(reader.result);
-
-      let baseName = file.name.split(".")[0];
-      let uniqueName = baseName;
-      let counter = 1;
-
-      const nameExists = (name) =>
-        activeSprite.costumes.some((c) => c.name === name);
-
-      while (nameExists(uniqueName)) {
-        counter++;
-        uniqueName = `${baseName}_${counter}`;
-      }
-
-      const newCostume = new Costume({ name: uniqueName, texture });
-      activeSprite.costumes.push(newCostume);
-
-      if (activeSprite.pixiSprite.texture === Texture.EMPTY) {
-        activeSprite.pixiSprite.texture = activeSprite.costumes[0].texture;
-      }
-
-      if (currentSocket && currentRoom) {
-        const payload = {
-          spriteId: activeSprite.id,
-          name: newCostume.name,
-          id: newCostume.id,
-          texture: reader.result
-        };
-
-        const compressedData = compressData(JSON.stringify(payload));
-
-        currentSocket.emit("projectUpdate", {
-          roomId: currentRoom,
-          type: "addCostume",
-          data: compressedData
-        });
-      }
-
-      if (store.get("activeTab") === "costumes") {
-        renderCostumesList();
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  });
-
-document
-  .getElementById("sound-upload")
-  .addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file || !activeSprite) return;
-
-    const reader = new FileReader();
-    reader.onload = async () => {
-      let dataURL = reader.result;
-      dataURL = await compressAudio(dataURL);
-
-      let baseName = file.name.split(".")[0];
-      let uniqueName = baseName;
-      let counter = 1;
-
-      const nameExists = (name) =>
-        activeSprite.sounds.some((s) => s.name === name);
-
-      while (nameExists(uniqueName)) {
-        counter++;
-        uniqueName = `${baseName}_${counter}`;
-      }
-
-      const newSound = new Sound({ name: uniqueName, dataURL });
-      activeSprite.sounds.push(newSound);
-
-      if (currentSocket && currentRoom) {
-        const payload = {
-          spriteId: activeSprite.id,
-          name: newSound.name,
-          id: newSound.id,
-          dataURL
-        };
-
-        const compressedData = await decompressData(JSON.stringify(payload));
-
-        currentSocket.emit("projectUpdate", {
-          roomId: currentRoom,
-          type: "addSound",
-          data: compressedData
-        });
-      }
-
-      if (store.get("activeTab") === "sounds") {
-        renderSoundsList();
-      }
-    };
-
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  });
-
 function isXmlEmpty(input = "") {
   input = input.trim();
   return (
@@ -1057,60 +596,11 @@ function isXmlEmpty(input = "") {
   );
 }
 
-window.addEventListener("beforeunload", (e) => {
-  if (spriteManager.getOriginals().some((s) => !isXmlEmpty(s.code))) {
-    e.preventDefault();
-    e.returnValue = "";
-    if (currentSocket) currentSocket?.disconnect?.();
-  }
-});
-
-SpriteChangeEvents.on("scaleChanged", (sprite) => {
-  if (activeSprite?.pixiSprite === sprite) updateSpriteInfoValues();
-});
-
-SpriteChangeEvents.on("positionChanged", (sprite) => {
-  if (activeSprite?.pixiSprite === sprite) updateSpriteInfoValues();
-
-  const spriteData = spriteManager
-    .getAll()
-    .find((s) => s?.pixiSprite === sprite);
-  if (!spriteData) return;
-
-  if (spriteData.currentBubble) {
-    const { width, height } = spriteData.currentBubble;
-    const pos = calculateBubblePosition(sprite, width, height);
-    Object.assign(spriteData.currentBubble, pos);
-  }
-
-  const { x, y } = sprite;
-  const [x0, y0] = spriteData.lastPos || [x, y];
-
-  if (spriteData.penDown) {
-    penGraphics.lineStyle(spriteData.penSize || 1, spriteData.penColor);
-    penGraphics.moveTo(x0, y0);
-    penGraphics.lineTo(x, y);
-  }
-
-  spriteData.lastPos = [x, y];
-});
-
-SpriteChangeEvents.on("textureChanged", () => {
-  store.set("spriteVersion", store.get("spriteVersion") + 1);
-});
-
-/* setup extensions stuff */
-
-export const activeExtensions = [];
-
-const extensionsPopup = document.querySelector(".extensions-popup");
-const extensionsList = document.querySelector(".extensions-list");
-
 function addExtensionButton() {
   const toolboxDiv = document.querySelector(
     "div.blocklyToolbox div.blocklyToolboxCategoryGroup"
   );
-  if (!toolboxDiv || !extensionsPopup) return;
+  if (!toolboxDiv) return;
 
   const button = document.createElement("button");
   button.innerHTML = '<i class="fa-solid fa-plus stay"></i>';
@@ -1124,21 +614,21 @@ function addExtensionButton() {
   );
 
   button.addEventListener("click", () => {
-    extensionsPopup.classList.remove("hidden");
+    extensionsOpen.value = true;
   });
 
   toolboxDiv.appendChild(button);
 }
 
-function addExtension(id, emit = false) {
+export function addExtension(id, emit = false) {
   if (activeExtensions.some((a) => (a?.id ?? a) === id)) return;
 
   const extension = builtInExtensions.find((e) => e?.id === id);
   if (!extension) return;
 
   function finalize() {
-    document.querySelector(`button[data-extension-id="${id}"]`).disabled = true;
-    setTimeout(() => extensionsPopup.classList.add("hidden"));
+    extensionsRevision.value++;
+    setTimeout(() => (extensionsOpen.value = false));
 
     if (emit && currentSocket && currentRoom) {
       currentSocket.emit("projectUpdate", {
@@ -1173,24 +663,6 @@ function addExtension(id, emit = false) {
   finalize();
 }
 
-addExtensionButton();
-
-builtInExtensions.forEach((e) => {
-  if (!e || !e.id) return;
-
-  const extension = document.createElement("div");
-  const addButton = document.createElement("button");
-  addButton.onclick = () => addExtension(e.id, true);
-  addButton.dataset.extensionId = e.id;
-  addButton.innerText = "Add";
-  extension.innerHTML = `<h2>${e?.name ?? "Extension Name"}</h2>
-    <img src="./icons/extensions/${e.id}.svg">`;
-  extension.appendChild(addButton);
-  extensionsList.appendChild(extension);
-});
-
-const stageDiv = document.getElementById("stage-div");
-
 function setBrowserFullscreen(enable) {
   if (enable && !document.fullscreenElement) {
     const request = document.documentElement.requestFullscreen?.();
@@ -1201,157 +673,19 @@ function setBrowserFullscreen(enable) {
   }
 }
 
-function setStageFullscreen(isFull) {
-  stageDiv.classList.toggle("fullscreen", isFull);
-  fullscreenButton.innerHTML = `<img src="icons/${
-    isFull ? "smallscreen.svg" : "fullscreen.svg"
-  }">`;
+export function setStageFullscreen(isFull) {
+  isFullscreen.value = isFull;
   if (getSetting("fullscreenPage")) setBrowserFullscreen(isFull);
-  resizeCanvas();
 }
-
-fullscreenButton.addEventListener("click", () => {
-  setStageFullscreen(!stageDiv.classList.contains("fullscreen"));
-});
-
-document.addEventListener("fullscreenchange", () => {
-  if (
-    !document.fullscreenElement &&
-    stageDiv.classList.contains("fullscreen")
-  ) {
-    setStageFullscreen(false);
-  }
-});
-
-document
-  .getElementById("extensions-custom-button")
-  .addEventListener("click", () => {
-    const isSharing = currentSocket && currentRoom;
-    const warning =
-      "⚠ Extensions run code on your device, only load ones you trust.";
-    const sharingNote = isSharing
-      ? "You can't add custom extensions while live sharing the project."
-      : "";
-
-    const goodbye = () => {
-      document.getElementById("extensions-popup")?.classList.add("hidden");
-    };
-
-    new Popup({
-      title: "Custom Extensions",
-      tabs: [
-        {
-          label: '<i class="fa-solid fa-link"></i> From link',
-          rows: [
-            [warning],
-            [
-              "Link to the extension file:",
-              {
-                type: "input",
-                inputType: "url",
-                placeholder: "https://example.com/my-extension.js",
-                className: "resize-code extension-link-input"
-              }
-            ],
-            [
-              {
-                type: "checkbox",
-                className: "extension-unsandboxed-link"
-              },
-              "Run unsandboxed"
-            ],
-            [
-              {
-                type: "button",
-                label: '<i class="fa-solid fa-plus"></i> Add',
-                className: "primary",
-                disabled: isSharing,
-                onClick: async (popup) => {
-                  const input = popup.element.querySelector(
-                    ".extension-link-input"
-                  );
-                  const url = (input?.value ?? "").trim();
-                  if (!url || !isUrl(url))
-                    return window.alert("Please enter a valid URL.");
-
-                  const unsandboxed =
-                    popup.element.querySelector(".extension-unsandboxed-link")
-                      ?.checked === true;
-
-                  try {
-                    popup.hide();
-                    await loadExtensionFromSource({ url, unsandboxed });
-                    goodbye();
-                  } catch (error) {
-                    console.error("Error loading extension:", error);
-                    alert("Error loading extension: " + error.message);
-                  }
-                }
-              },
-              sharingNote
-            ]
-          ]
-        },
-        {
-          label: '<i class="fa-solid fa-code"></i> Paste code',
-          rows: [
-            [warning],
-            [
-              "Extension code:",
-              {
-                type: "textarea",
-                placeholder: "Rarry.registerExtension({ ... })",
-                className: "resize-code extension-code-input"
-              }
-            ],
-            [
-              {
-                type: "checkbox",
-                className: "extension-unsandboxed-code"
-              },
-              "Run unsandboxed"
-            ],
-            [
-              {
-                type: "button",
-                label: '<i class="fa-solid fa-plus"></i> Add',
-                className: "primary",
-                disabled: isSharing,
-                onClick: async (popup) => {
-                  const input = popup.element.querySelector(
-                    ".extension-code-input"
-                  );
-                  const code = input ? input.value : "";
-                  if (!code.trim()) return;
-
-                  const unsandboxed =
-                    popup.element.querySelector(".extension-unsandboxed-code")
-                      ?.checked === true;
-
-                  try {
-                    popup.hide();
-                    await loadExtensionFromSource({ code, unsandboxed });
-                    goodbye();
-                  } catch (error) {
-                    console.error("Error in extension:", error);
-                    alert("Error in extension: " + error.message);
-                  }
-                }
-              },
-              sharingNote
-            ]
-          ]
-        }
-      ]
-    }).show();
-  });
 
 function createSession() {
   if (currentSocketPromise) return currentSocketPromise;
 
-  currentSocket = io(`${config.apiUrl}/live`, {
-    withCredentials: true
-  });
+  setCurrentSocket(
+    io(`${config.apiUrl}/live`, {
+      withCredentials: true
+    })
+  );
 
   currentSocketPromise = new Promise((resolve, reject) => {
     currentSocket.on("connect", () => {
@@ -1367,25 +701,24 @@ function createSession() {
 
     currentSocket.on("disconnect", () => {
       console.log("disconnected from liveshare");
-      currentSocket = null;
+      setCurrentSocket(null);
       currentSocketPromise = null;
+      collaborators.value = [];
     });
   });
 
   currentSocket.on("userList", (users) => {
-    connectedUsers = users;
-    updateUsersList();
+    collaborators.value = users;
   });
   currentSocket.on("userJoined", async ({ username, socketId }) => {
     console.log(`${username} joined to room`);
-    if (amHost) {
+    if (isHost.value) {
       const compressedData = compressData(JSON.stringify(getProject()));
       currentSocket.emit("sendProjectData", {
         to: socketId,
         data: compressedData
       });
     }
-    updateUsersList();
   });
 
   async function optionalDecompressData(data) {
@@ -1430,7 +763,7 @@ function createSession() {
         const sprite = spriteManager.get(spriteId);
         if (sprite) {
           sprite.name = newName;
-          renderSpriteInfo();
+          spriteInfoRevision.value++;
         }
         break;
       }
@@ -1451,7 +784,7 @@ function createSession() {
           new Costume({ name: data.name, texture, id: data.id })
         );
 
-        if (activeSprite?.id === target.id) renderCostumesList();
+        if (activeSprite?.id === target.id) costumesRevision.value++;
         break;
       }
       case "addSound": {
@@ -1466,7 +799,7 @@ function createSession() {
           })
         );
 
-        if (activeSprite?.id === target.id) renderSoundsList();
+        if (activeSprite?.id === target.id) soundsRevision.value++;
         break;
       }
       case "renameCostume": {
@@ -1476,7 +809,7 @@ function createSession() {
         const costume = target.costumes.find((c) => c.id === data.id);
         if (costume) costume.name = data.newName;
 
-        if (activeSprite?.id === target.id) renderCostumesList();
+        if (activeSprite?.id === target.id) costumesRevision.value++;
         break;
       }
       case "deleteCostume": {
@@ -1492,7 +825,7 @@ function createSession() {
           target.applyCurrentCostume();
         }
 
-        if (activeSprite?.id === target.id) renderCostumesList();
+        if (activeSprite?.id === target.id) costumesRevision.value++;
         break;
       }
       case "renameSound": {
@@ -1502,7 +835,7 @@ function createSession() {
         const sound = target.sounds.find((s) => s.id === data.id);
         if (sound) sound.name = data.newName;
 
-        if (activeSprite?.id === target.id) renderSoundsList();
+        if (activeSprite?.id === target.id) soundsRevision.value++;
         break;
       }
       case "deleteSound": {
@@ -1511,7 +844,7 @@ function createSession() {
 
         target.sounds = target.sounds.filter((s) => s.id !== data.id);
 
-        if (activeSprite?.id === target.id) renderSoundsList();
+        if (activeSprite?.id === target.id) soundsRevision.value++;
         break;
       }
     }
@@ -1570,7 +903,7 @@ function createSession() {
   });
 
   currentSocket.on("invitesStatus", ({ enabled }) => {
-    invitesEnabled = enabled;
+    invitesEnabled.value = enabled;
 
     const toggleInvites = document.querySelector(
       '[data-row="1"][data-col="0"]'
@@ -1594,22 +927,20 @@ function createSession() {
 
 function updateUsersList() {
   const container = document.getElementById("room-users");
-  if (!liveShare) return;
 
-  if (connectedUsers.length === 0) {
-    liveShare.innerHTML = `
-      <i class="fa-solid fa-share-from-square"></i>
-      Live Share
-    `;
-    if (container) container.innerHTML = "<i>No users connected</i>";
+  // Read both first, so the effect tracks them even while the popup is closed
+  const users = collaborators.value;
+  const hosting = isHost.value;
+  if (!container) return;
+
+  if (users.length === 0) {
+    container.innerHTML = "<i>No users connected</i>";
     return;
   }
 
-  if (!container) return;
-
-  container.innerHTML = connectedUsers
+  container.innerHTML = users
     .map((u) => {
-      const canKick = amHost && !u.isHost;
+      const canKick = hosting && !u.isHost;
       return `
         <div>
           <img src="${config.apiUrl}/users/${u.id}/avatar">
@@ -1625,12 +956,7 @@ function updateUsersList() {
     })
     .join("");
 
-  liveShare.innerHTML = `
-    <i class="fa-solid fa-share-from-square"></i>
-    Live Share (${connectedUsers.length})
-  `;
-
-  if (amHost) {
+  if (hosting) {
     container.querySelectorAll(".kick-button").forEach((btn) =>
       btn.addEventListener("click", (e) => {
         const targetUserId = e.target.dataset.id;
@@ -1641,163 +967,12 @@ function updateUsersList() {
   }
 }
 
-const liveShare = document.getElementById("liveshare-button");
-liveShare.addEventListener("click", async () => {
-  let roomExisted = currentSocket !== null && currentRoom !== null;
-
-  await createSession();
-
-  function showRoomPopup() {
-    const shareUrl =
-      window.location.origin +
-      window.location.pathname +
-      `?room=${currentRoom}`;
-
-    const invitesLabel = invitesEnabled ? "Disable Invites" : "Enable Invites";
-    const buttons = [
-      amHost
-        ? {
-            type: "button",
-            label: invitesLabel,
-            onClick: () => {
-              const newStatus = !invitesEnabled;
-              invitesEnabled = newStatus;
-              currentSocket.emit("toggleInvites", {
-                roomId: currentRoom,
-                enabled: newStatus
-              });
-            }
-          }
-        : null,
-      {
-        type: "button",
-        className: "primary",
-        label: "Copy Link",
-        disabled: !invitesEnabled,
-        onClick: async () => {
-          try {
-            await navigator.clipboard.writeText(shareUrl);
-            showNotification({ message: "Copied room link!" });
-          } catch (e) {
-            console.error("Copy failed", e);
-            alert(shareUrl);
-          }
-        }
-      },
-      {
-        type: "button",
-        className: "danger",
-        label: amHost ? "Close room" : "Leave room",
-        onClick: (popup) => {
-          showNotification({
-            message: amHost ? "Room closed" : "Left room"
-          });
-
-          popup.hide();
-
-          currentSocket.disconnect();
-          currentSocket = null;
-          currentRoom = null;
-          amHost = false;
-        }
-      }
-    ].filter(Boolean);
-
-    const rows = [
-      [
-        "Users:",
-        {
-          type: "custom",
-          html: `<div id="room-users"></div>`
-        }
-      ],
-      buttons
-    ];
-
-    new Popup({
-      title: roomExisted ? "Current Room" : "Room Created",
-      rows
-    }).show();
-
-    updateUsersList();
-  }
-
-  if (!roomExisted) {
-    currentSocket.emit("createRoom", {}, (res) => {
-      if (res?.error) {
-        console.error(res.error);
-        showNotification({ message: `Error: ${res.error}` });
-        return;
-      }
-      amHost = true;
-      currentRoom = res.roomId;
-      showRoomPopup();
-    });
-  } else {
-    showRoomPopup();
-  }
-});
-
-const urlParams = new URLSearchParams(window.location.search);
-const roomId = urlParams.get("room");
-if (roomId) {
-  createSession();
-
-  currentSocket.emit("joinRoom", { roomId }, (res) => {
-    if (res?.error) {
-      showNotification({ message: `Error: ${res.error}` });
-      setActiveSprite(addSprite());
-      return;
-    }
-
-    currentRoom = roomId;
-    amHost = false;
-
-    console.log(`joined room ${roomId} successfully`);
-  });
-} else {
-  setActiveSprite(addSprite());
-}
-
-const ignoredEvents = new Set([
-  Blockly.Events.VIEWPORT_CHANGE,
-  Blockly.Events.SELECTED,
-  Blockly.Events.CLICK,
-  Blockly.Events.TOOLBOX_ITEM_SELECT,
-  Blockly.Events.TRASHCAN_OPEN,
-  Blockly.Events.FINISHED_LOADING,
-  Blockly.Events.BLOCK_FIELD_INTERMEDIATE_CHANGE,
-  Blockly.Events.BLOCK_DRAG,
-  Blockly.Events.THEME_CHANGE,
-  Blockly.Events.BUBBLE_OPEN,
-  "backpack_change"
-]);
-
 function sanitizeEvent(event) {
   const raw = event.toJson();
   delete raw.workspaceId;
   delete raw.recordUndo;
   return JSON.parse(JSON.stringify(raw));
 }
-
-workspace.addChangeListener((event) => {
-  if (ignoredEvents.has(event.type) || !activeSprite)
-    activeSprite.code = Blockly.Xml.domToText(
-      Blockly.Xml.workspaceToDom(workspace)
-    );
-
-  if (currentSocket && currentRoom) {
-    const json = sanitizeEvent(event);
-
-    currentSocket.emit("blocklyUpdate", {
-      roomId: currentRoom,
-      spriteId: activeSprite.id,
-      event: json
-    });
-  }
-});
-
-const MAX_ARRAY_ITEMS = 7;
 
 function formatBubbleValue(value) {
   try {
@@ -1970,17 +1145,6 @@ function executeClickedBlock(blockId) {
   });
 }
 
-workspace.addChangeListener((event) => {
-  if (
-    event.type !== Blockly.Events.CLICK ||
-    event.targetType !== "block" ||
-    !event.blockId
-  )
-    return;
-
-  executeClickedBlock(event.blockId);
-});
-
 function updateAllFunctionCalls(workspace) {
   const allBlocks = workspace.getAllBlocks(false);
   const defs = allBlocks.filter((b) => b.type === "functions_definition");
@@ -2001,59 +1165,765 @@ function updateAllFunctionCalls(workspace) {
   }
 }
 
-workspace.addChangeListener((event) => {
-  if (event.type !== Blockly.Events.SELECTED) hideBlockRunBubble();
-  if (event.isUiEvent || event.isBlank || event.isNull()) return;
+export async function openLiveShare() {
+  let roomExisted = currentSocket !== null && currentRoom !== null;
 
-  const newRoot = workspace.getBlockById(event?.newParentId)?.getRootBlock();
-  const oldRoot = workspace.getBlockById(event?.oldParentId)?.getRootBlock();
-  const blockRoot = workspace.getBlockById(event?.blockId)?.getRootBlock();
+  await createSession();
 
-  const anyIsDefinition = [newRoot, oldRoot, blockRoot].some(
-    (b) => b?.type === "functions_definition"
-  );
+  function showRoomPopup() {
+    const shareUrl =
+      window.location.origin +
+      window.location.pathname +
+      `?room=${currentRoom}`;
 
-  if (!anyIsDefinition) return;
-
-  updateAllFunctionCalls(workspace);
-});
-
-workspace.updateAllFunctionCalls = () => {
-  updateAllFunctionCalls(workspace);
-};
-
-setLoading(false);
-
-startDiscordPresence();
-
-startupUpdateCheck();
-
-// tools for dev :3
-if (window.location.hostname === "localhost") {
-  const stageControls = document.getElementById("stage-controls");
-
-  const devButton = document.createElement("button");
-  devButton.innerHTML = '<img src="icons/devToolsIcon.png">';
-  devButton.addEventListener("click", function () {
-    new Popup({
-      title: "Dev Tools",
-      rows: [
-        [
-          {
+    const invitesLabel = invitesEnabled.value
+      ? "Disable Invites"
+      : "Enable Invites";
+    const buttons = [
+      isHost.value
+        ? {
             type: "button",
-            label: "Console log workspace XML",
-            onClick: (popup) => {
-              console.log(Blockly.Xml.workspaceToDom(workspace));
-
-              popup.hide();
+            label: invitesLabel,
+            onClick: () => {
+              const newStatus = !invitesEnabled.value;
+              invitesEnabled.value = newStatus;
+              currentSocket.emit("toggleInvites", {
+                roomId: currentRoom,
+                enabled: newStatus
+              });
             }
           }
-        ]
-      ]
-    }).show();
-  });
+        : null,
+      {
+        type: "button",
+        className: "primary",
+        label: "Copy Link",
+        disabled: !invitesEnabled.value,
+        onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(shareUrl);
+            showNotification({ message: "Copied room link!" });
+          } catch (e) {
+            console.error("Copy failed", e);
+            alert(shareUrl);
+          }
+        }
+      },
+      {
+        type: "button",
+        className: "danger",
+        label: isHost.value ? "Close room" : "Leave room",
+        onClick: (popup) => {
+          showNotification({
+            message: isHost.value ? "Room closed" : "Left room"
+          });
 
-  stageControls.appendChild(devButton);
+          popup.hide();
+
+          currentSocket.disconnect();
+          setCurrentSocket(null);
+          setCurrentRoom(null);
+          isHost.value = false;
+        }
+      }
+    ].filter(Boolean);
+
+    const rows = [
+      [
+        "Users:",
+        {
+          type: "custom",
+          html: `<div id="room-users"></div>`
+        }
+      ],
+      buttons
+    ];
+
+    new Popup({
+      title: roomExisted ? "Current Room" : "Room Created",
+      rows
+    }).show();
+
+    updateUsersList();
+  }
+
+  if (!roomExisted) {
+    currentSocket.emit("createRoom", {}, (res) => {
+      if (res?.error) {
+        console.error(res.error);
+        showNotification({ message: `Error: ${res.error}` });
+        return;
+      }
+      isHost.value = true;
+      setCurrentRoom(res.roomId);
+      showRoomPopup();
+    });
+  } else {
+    showRoomPopup();
+  }
 }
 
-setupSettingsButton(workspace, projectAPI);
+export async function addCostumeFromFile(e) {
+  const file = e.target.files[0];
+  if (!file || !activeSprite) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const texture = Texture.from(reader.result);
+
+    let baseName = file.name.split(".")[0];
+    let uniqueName = baseName;
+    let counter = 1;
+
+    const nameExists = (name) =>
+      activeSprite.costumes.some((c) => c.name === name);
+
+    while (nameExists(uniqueName)) {
+      counter++;
+      uniqueName = `${baseName}_${counter}`;
+    }
+
+    const newCostume = new Costume({ name: uniqueName, texture });
+    activeSprite.costumes.push(newCostume);
+
+    if (activeSprite.pixiSprite.texture === Texture.EMPTY) {
+      activeSprite.pixiSprite.texture = activeSprite.costumes[0].texture;
+    }
+
+    if (currentSocket && currentRoom) {
+      const payload = {
+        spriteId: activeSprite.id,
+        name: newCostume.name,
+        id: newCostume.id,
+        texture: reader.result
+      };
+
+      const compressedData = compressData(JSON.stringify(payload));
+
+      currentSocket.emit("projectUpdate", {
+        roomId: currentRoom,
+        type: "addCostume",
+        data: compressedData
+      });
+    }
+
+    costumesRevision.value++;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = "";
+}
+
+export async function addSoundFromFile(e) {
+  const file = e.target.files[0];
+  if (!file || !activeSprite) return;
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const dataURL = reader.result;
+
+    let baseName = file.name.split(".")[0];
+    let uniqueName = baseName;
+    let counter = 1;
+
+    const nameExists = (name) =>
+      activeSprite.sounds.some((s) => s.name === name);
+
+    while (nameExists(uniqueName)) {
+      counter++;
+      uniqueName = `${baseName}_${counter}`;
+    }
+
+    const newSound = new Sound({ name: uniqueName, dataURL });
+    activeSprite.sounds.push(newSound);
+
+    if (currentSocket && currentRoom) {
+      const payload = {
+        spriteId: activeSprite.id,
+        name: newSound.name,
+        id: newSound.id,
+        dataURL
+      };
+
+      const compressedData = await decompressData(JSON.stringify(payload));
+
+      currentSocket.emit("projectUpdate", {
+        roomId: currentRoom,
+        type: "addSound",
+        data: compressedData
+      });
+    }
+
+    soundsRevision.value++;
+  };
+
+  reader.readAsDataURL(file);
+  e.target.value = "";
+}
+
+export function openCustomExtensionPopup() {
+  const isSharing = currentSocket && currentRoom;
+  const warning =
+    "⚠ Extensions run code on your device, only load ones you trust.";
+  const sharingNote = isSharing
+    ? "You can't add custom extensions while live sharing the project."
+    : "";
+
+  const goodbye = () => {
+    extensionsOpen.value = false;
+  };
+
+  new Popup({
+    title: "Custom Extensions",
+    tabs: [
+      {
+        label: '<i class="fa-solid fa-link"></i> From link',
+        rows: [
+          [warning],
+          [
+            "Link to the extension file:",
+            {
+              type: "input",
+              inputType: "url",
+              placeholder: "https://example.com/my-extension.js",
+              className: "resize-code extension-link-input"
+            }
+          ],
+          [
+            {
+              type: "checkbox",
+              className: "extension-unsandboxed-link"
+            },
+            "Run unsandboxed"
+          ],
+          [
+            {
+              type: "button",
+              label: '<i class="fa-solid fa-plus"></i> Add',
+              className: "primary",
+              disabled: isSharing,
+              onClick: async (popup) => {
+                const input = popup.element.querySelector(
+                  ".extension-link-input"
+                );
+                const url = (input?.value ?? "").trim();
+                if (!url || !isUrl(url))
+                  return window.alert("Please enter a valid URL.");
+
+                const unsandboxed =
+                  popup.element.querySelector(".extension-unsandboxed-link")
+                    ?.checked === true;
+
+                try {
+                  popup.hide();
+                  await loadExtensionFromSource({ url, unsandboxed });
+                  goodbye();
+                } catch (error) {
+                  console.error("Error loading extension:", error);
+                  alert("Error loading extension: " + error.message);
+                }
+              }
+            },
+            sharingNote
+          ]
+        ]
+      },
+      {
+        label: '<i class="fa-solid fa-code"></i> Paste code',
+        rows: [
+          [warning],
+          [
+            "Extension code:",
+            {
+              type: "textarea",
+              placeholder: "Rarry.registerExtension({ ... })",
+              className: "resize-code extension-code-input"
+            }
+          ],
+          [
+            {
+              type: "checkbox",
+              className: "extension-unsandboxed-code"
+            },
+            "Run unsandboxed"
+          ],
+          [
+            {
+              type: "button",
+              label: '<i class="fa-solid fa-plus"></i> Add',
+              className: "primary",
+              disabled: isSharing,
+              onClick: async (popup) => {
+                const input = popup.element.querySelector(
+                  ".extension-code-input"
+                );
+                const code = input ? input.value : "";
+                if (!code.trim()) return;
+
+                const unsandboxed =
+                  popup.element.querySelector(".extension-unsandboxed-code")
+                    ?.checked === true;
+
+                try {
+                  popup.hide();
+                  await loadExtensionFromSource({ code, unsandboxed });
+                  goodbye();
+                } catch (error) {
+                  console.error("Error in extension:", error);
+                  alert("Error in extension: " + error.message);
+                }
+              }
+            },
+            sharingNote
+          ]
+        ]
+      }
+    ]
+  }).show();
+}
+
+/** Starts Pixi, Blockly and event handlers. */
+export function startEditor({ blocklyDiv: blocklyElement, stage }) {
+  const listeners = new AbortController();
+  const disposers = [];
+  const on = (target, type, handler) =>
+    target.addEventListener(type, handler, { signal: listeners.signal });
+  const watch = (fn) => disposers.push(effect(fn));
+
+  createApp();
+  spriteManager.app = app;
+  createPenGraphics();
+
+  loadingScreen = document.getElementById("editor-loading");
+
+  setLoading("Initializing editor...");
+
+  currentSocketPromise = null;
+
+  wrapper = document.getElementById("stage-wrapper");
+  stageContainer = stage;
+
+  blockRunBubble = null;
+
+  actions.resizeStage = () => {
+    updateStageRatio();
+    resizeCanvas();
+  };
+  actions.stopProject = () => stopProject();
+
+  updateStageRatio();
+  requestAnimationFrame(resizeCanvas);
+  on(window, "resize", () => {
+    resizeCanvas();
+  });
+
+  stageContainer.appendChild(app.view);
+
+  snapToGrid = localStorage.getItem("snapToGrid") === "true";
+  scrollbars = localStorage.getItem("scrollbars") !== "false";
+  sounds = localStorage.getItem("sounds") !== "false";
+  isDark = localStorage.getItem("theme") === "dark";
+
+  blocklyDiv = blocklyElement;
+  watch(() => {
+    const tab = activeTab.value;
+    hideBlockRunBubble();
+    if (tab !== "sounds") stopSoundPreviews();
+    if (tab === "code" && workspace) {
+      setTimeout(() => Blockly.svgResize(workspace), 0);
+    }
+  });
+
+  toolbox = document.getElementById("toolbox");
+  toolbox.innerHTML = Toolbox;
+  injected = Blockly.inject(blocklyDiv, {
+    toolbox: toolbox,
+    scrollbars,
+    sounds,
+    trashcan: true,
+    renderer: "custom_zelos",
+    theme: isDark ? darkTheme : lightTheme,
+    zoom: {
+      controls: true,
+      wheel: true,
+      startScale: getSetting("zoomStart"),
+      maxScale: Math.max(getSetting("zoomMin"), getSetting("zoomMax")),
+      minScale: Math.min(getSetting("zoomMin"), getSetting("zoomMax")),
+      scaleSpeed: getSetting("zoomSpeed")
+    },
+    grid: {
+      spacing: getSetting("gridSpacing"),
+      length: 3,
+      colour: "#7e7e7e40",
+      snap: snapToGrid
+    }
+  });
+  setWorkspace(injected);
+
+  workspaceObserver = new ResizeObserver(() => Blockly.svgResize(workspace));
+  workspaceObserver.observe(blocklyDiv);
+
+  watch(() => {
+    const visible = Boolean(activeSpriteSignal.value);
+    workspace.getParentSvg().parentNode.style.display = visible ? "" : "none";
+  });
+
+  workspace.registerToolboxCategoryCallback("GLOBAL_VARIABLES", function () {
+    const xmlList = [];
+
+    const button = Blockly.utils.xml.createElement("button");
+    button.setAttribute("text", "Create variable");
+    button.setAttribute("callbackKey", "ADD_GLOBAL_VARIABLE");
+    xmlList.push(button);
+
+    if (Object.keys(projectVariables).length === 0) return xmlList;
+
+    const valueShadow = Blockly.utils.xml.createElement("value");
+    valueShadow.setAttribute("name", "VALUE");
+    const shadow = Blockly.utils.xml.createElement("shadow");
+    shadow.setAttribute("type", "math_number");
+    const field = Blockly.utils.xml.createElement("field");
+    field.setAttribute("name", "NUM");
+    field.textContent = "0";
+    shadow.appendChild(field);
+    valueShadow.appendChild(shadow);
+
+    const set = Blockly.utils.xml.createElement("block");
+    set.setAttribute("type", "set_global_var");
+    set.appendChild(valueShadow.cloneNode(true));
+    xmlList.push(set);
+
+    const change = Blockly.utils.xml.createElement("block");
+    change.setAttribute("type", "change_global_var");
+    change.appendChild(valueShadow);
+    xmlList.push(change);
+
+    for (const name in projectVariables) {
+      const get = Blockly.utils.xml.createElement("block");
+      get.setAttribute("type", "get_global_var");
+      const varField = Blockly.utils.xml.createElement("field");
+      varField.setAttribute("name", "VAR");
+      varField.textContent = name;
+      get.appendChild(varField);
+      xmlList.push(get);
+    }
+
+    return xmlList;
+  });
+
+  workspace.registerButtonCallback(
+    "ADD_GLOBAL_VARIABLE",
+    async () => await addGlobalVariable(null, true)
+  );
+
+  workspace.registerToolboxCategoryCallback(
+    "FUNCTIONS_CATEGORY",
+    dynamicFunctionsCategory
+  );
+
+  currentRunController = null;
+  currentClickRunController = null;
+
+  _activeEventThreadsCount = 0;
+  activeEventThreads = {};
+
+  Object.defineProperty(activeEventThreads, "count", {
+    get() {
+      return _activeEventThreadsCount;
+    },
+    set(value) {
+      _activeEventThreadsCount = Math.max(0, value);
+      updateRunButtonState();
+    }
+  });
+
+  runningScripts = [];
+
+  accumulator = 0;
+
+  app.ticker.add(() => {
+    const mainActive =
+      currentRunController && !currentRunController.signal.aborted;
+    const clickActive =
+      currentClickRunController && !currentClickRunController.signal.aborted;
+
+    if (!mainActive && !clickActive) return;
+
+    const targetFPS = projectSettings.fps || 60;
+    const STEP_TIME = 1000 / targetFPS;
+
+    accumulator += app.ticker.deltaMS;
+
+    while (accumulator >= STEP_TIME) {
+      vm.step();
+      accumulator -= STEP_TIME;
+    }
+
+    if (clickActive && !mainActive && vm.threads.length === 0) {
+      currentClickRunController.abort();
+      currentClickRunController = null;
+    }
+
+    updateRunButtonState();
+  });
+
+  app.view.addEventListener("click", () => {
+    for (const entry of eventRegistry.stageClick) {
+      entry.trigger();
+    }
+  });
+
+  allowedKeys = new Set([
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    " ",
+    "Enter",
+    "Escape",
+    ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+  ]);
+  on(window, "keydown", (e) => {
+    const key = e.key;
+    if (!allowedKeys.has(key)) return;
+
+    keysPressed[key] = true;
+
+    if (eventRegistry.key.has("any")) {
+      eventRegistry.key.get("any").forEach((entry) => entry.trigger());
+    }
+
+    if (eventRegistry.key.has(key)) {
+      eventRegistry.key.get(key).forEach((entry) => entry.trigger());
+    }
+  });
+
+  on(window, "keyup", (e) => {
+    delete keysPressed[e.key];
+  });
+
+  on(window, "blur", () => {
+    for (const key in keysPressed) {
+      delete keysPressed[key];
+    }
+  });
+
+  on(window, "mousedown", (e) => {
+    mouseButtonsPressed[e.button] = true;
+  });
+  on(window, "mouseup", (e) => {
+    mouseButtonsPressed[e.button] = false;
+  });
+
+  on(window, "beforeunload", (e) => {
+    if (spriteManager.getOriginals().some((s) => !isXmlEmpty(s.code))) {
+      e.preventDefault();
+      e.returnValue = "";
+      if (currentSocket) currentSocket?.disconnect?.();
+    }
+  });
+
+  SpriteChangeEvents.on("scaleChanged", (sprite) => {
+    if (activeSprite?.pixiSprite === sprite) spriteInfoRevision.value++;
+  });
+
+  SpriteChangeEvents.on("positionChanged", (sprite) => {
+    if (activeSprite?.pixiSprite === sprite) spriteInfoRevision.value++;
+
+    const spriteData = spriteManager
+      .getAll()
+      .find((s) => s?.pixiSprite === sprite);
+    if (!spriteData) return;
+
+    if (spriteData.currentBubble) {
+      const { width, height } = spriteData.currentBubble;
+      const pos = calculateBubblePosition(sprite, width, height);
+      Object.assign(spriteData.currentBubble, pos);
+    }
+
+    const { x, y } = sprite;
+    const [x0, y0] = spriteData.lastPos || [x, y];
+
+    if (spriteData.penDown) {
+      penGraphics.lineStyle(spriteData.penSize || 1, spriteData.penColor);
+      penGraphics.moveTo(x0, y0);
+      penGraphics.lineTo(x, y);
+    }
+
+    spriteData.lastPos = [x, y];
+  });
+
+  SpriteChangeEvents.on("textureChanged", () => {
+    sprites.value = spriteManager.getOriginals();
+  });
+
+  // setup extensions stuff
+
+  addExtensionButton();
+
+  on(document, "fullscreenchange", () => {
+    if (!document.fullscreenElement && isFullscreen.value) {
+      setStageFullscreen(false);
+    }
+  });
+
+  // we need to redraw when collaborators or host changes
+  watch(updateUsersList);
+
+  urlParams = new URLSearchParams(window.location.search);
+  roomId = urlParams.get("room");
+  if (roomId) {
+    createSession();
+
+    currentSocket.emit("joinRoom", { roomId }, (res) => {
+      if (res?.error) {
+        showNotification({ message: `Error: ${res.error}` });
+        setActiveSprite(addSprite());
+        return;
+      }
+
+      setCurrentRoom(roomId);
+      isHost.value = false;
+
+      console.log(`joined room ${roomId} successfully`);
+    });
+  } else {
+    setActiveSprite(addSprite());
+  }
+
+  ignoredEvents = new Set([
+    Blockly.Events.VIEWPORT_CHANGE,
+    Blockly.Events.SELECTED,
+    Blockly.Events.CLICK,
+    Blockly.Events.TOOLBOX_ITEM_SELECT,
+    Blockly.Events.TRASHCAN_OPEN,
+    Blockly.Events.FINISHED_LOADING,
+    Blockly.Events.BLOCK_FIELD_INTERMEDIATE_CHANGE,
+    Blockly.Events.BLOCK_DRAG,
+    Blockly.Events.THEME_CHANGE,
+    Blockly.Events.BUBBLE_OPEN,
+    "backpack_change"
+  ]);
+
+  workspace.addChangeListener((event) => {
+    if (ignoredEvents.has(event.type) || !activeSprite)
+      activeSprite.code = Blockly.Xml.domToText(
+        Blockly.Xml.workspaceToDom(workspace)
+      );
+
+    if (currentSocket && currentRoom) {
+      const json = sanitizeEvent(event);
+
+      currentSocket.emit("blocklyUpdate", {
+        roomId: currentRoom,
+        spriteId: activeSprite.id,
+        event: json
+      });
+    }
+  });
+
+  MAX_ARRAY_ITEMS = 7;
+
+  workspace.addChangeListener((event) => {
+    if (
+      event.type !== Blockly.Events.CLICK ||
+      event.targetType !== "block" ||
+      !event.blockId
+    )
+      return;
+
+    executeClickedBlock(event.blockId);
+  });
+
+  workspace.addChangeListener((event) => {
+    if (event.type !== Blockly.Events.SELECTED) hideBlockRunBubble();
+    if (event.isUiEvent || event.isBlank || event.isNull()) return;
+
+    const newRoot = workspace.getBlockById(event?.newParentId)?.getRootBlock();
+    const oldRoot = workspace.getBlockById(event?.oldParentId)?.getRootBlock();
+    const blockRoot = workspace.getBlockById(event?.blockId)?.getRootBlock();
+
+    const anyIsDefinition = [newRoot, oldRoot, blockRoot].some(
+      (b) => b?.type === "functions_definition"
+    );
+
+    if (!anyIsDefinition) return;
+
+    updateAllFunctionCalls(workspace);
+  });
+
+  workspace.updateAllFunctionCalls = () => {
+    updateAllFunctionCalls(workspace);
+  };
+
+  setLoading(false);
+
+  startDiscordPresence();
+
+  startupUpdateCheck();
+
+  // tools for dev :3
+  if (window.location.hostname === "localhost") {
+    const stageControls = document.getElementById("stage-controls");
+
+    const devButton = document.createElement("button");
+    devButton.innerHTML = '<img src="icons/devToolsIcon.png">';
+    devButton.addEventListener("click", function () {
+      new Popup({
+        title: "Dev Tools",
+        rows: [
+          [
+            {
+              type: "button",
+              label: "Console log workspace XML",
+              onClick: (popup) => {
+                console.log(Blockly.Xml.workspaceToDom(workspace));
+
+                popup.hide();
+              }
+            }
+          ]
+        ]
+      }).show();
+    });
+
+    stageControls.appendChild(devButton);
+  }
+
+  setupSettingsButton(workspace, projectAPI);
+
+  return function stopEditor() {
+    listeners.abort();
+    disposers.forEach((dispose) => dispose());
+    workspaceObserver.disconnect();
+    SpriteChangeEvents.removeAllListeners();
+
+    stopAllScripts();
+    stopSoundPreviews();
+
+    if (currentSocket) {
+      currentSocket.off();
+      currentSocket.disconnect();
+    }
+    currentSocketPromise = null;
+    setCurrentSocket(null);
+    setCurrentRoom(null);
+
+    extensionBridges.forEach((bridge) => bridge.terminate());
+    extensionBridges.clear();
+    for (const key in extensions) delete extensions[key];
+    activeExtensions.length = 0;
+
+    spriteManager.clear();
+    workspace.dispose();
+    setWorkspace(null);
+    destroyApp();
+
+    document
+      .querySelectorAll(".popup, .notification-container")
+      .forEach((element) => element.remove());
+
+    resetEngineState();
+    resetProjectSettings();
+    resetSignals();
+  };
+}

@@ -4,12 +4,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Home - Rarry</title>
+  <title>Rarry</title>
 
   <meta name="google-site-verification" content="OT5ycCTdL47u2TMrA5WeNJ7a21uZSTKZWt9VY_FE27k" />
-
-  <link href="src/index.css" rel="stylesheet" />
-  <link href="src/home.css" rel="stylesheet" />
 
   <meta name="author" content="ddededodediamante" />
   <meta name="description" content="Create and share games using visual block-coding, powered by Blockly." />
@@ -58,86 +55,8 @@
 </head>
 
 <body>
-  <header>
-    <div>
-      <img src="icons/Rarry.svg" alt="Rarry logo" class="logo">
-      <img src="icons/R-Rarry.svg" alt="Rarry logo" class="logo small">
-      <button onclick="location.href='/editor'">
-        <i class="fa-solid fa-code"></i>
-        Editor
-      </button>
-      <button id="settings-button">
-        <i class="fa-solid fa-gear"></i>
-        Settings
-      </button>
-    </div>
-    <div>
-      <button id="login-button">
-        <a href="/login">
-          <i class="fa-solid fa-right-to-bracket"></i>
-          Login
-        </a>
-      </button>
-    </div>
-  </header>
-
-  <section class="about">
-    <h2>What is Rarry?</h2>
-    <p>
-      Rarry is a web-based platform that allows to create games or projects
-      using visual block-coding, powered by Blockly.
-    </p>
-
-    <h2>Features</h2>
-    <div class="feature-cards">
-      <div class="feature-card">
-        <h3>Visual Block Editor</h3>
-        <p>Write code by snapping blocks together, no typing required.</p>
-        <img src="/icons/home/visual_block_editor_icon.png" style="transform: rotate(-5deg);">
-      </div>
-      <div class="feature-card">
-        <h3>Custom Extensions</h3>
-        <p>
-          Extend your projects with custom blocks, new categories, and
-          powerful features.
-        </p>
-        <img src="/icons/home/extensions_icon.png" style="transform: rotate(5deg);">
-      </div>
-      <div class="feature-card">
-        <h3>Live Sharing</h3>
-        <p>Work on your project with other people in real time.</p>
-        <img src="/icons/home/happy_cursors.svg">
-      </div>
-      <div class="feature-card">
-        <h3>Themes</h3>
-        <p>Switch between light and dark mode, or make a custom one to match your style.</p>
-        <img src="/icons/home/themes_icon.svg">
-      </div>
-    </div>
-  </section>
-
-  <section class="editor-preview">
-    <h2>Build projects visually</h2>
-    <p>
-      Snap blocks together, press run, and watch your project come to life! All in your browser.
-    </p>
-
-    <div class="editor-mockup">
-      <img src="/icons/home/example_project.jpg" alt="Rarry editor preview">
-    </div>
-  </section>
-
-  <footer>
-    <p>
-      &copy; 2026 Rarry. Made with ❤️ by
-      <a href="https://github.com/ddededodediamante">ddededodediamante</a>.
-    </p>
-    <p>
-      <a href="/credits">Credits</a> - <a href="https://docs.rarry.link">Documentation</a>
-    </p>
-  </footer>
-
-  <script type="module" src="src/scripts/index.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 
 </html>

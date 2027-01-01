@@ -1,6 +1,10 @@
 async function requestPermission(extId, action) {
   return new Promise((resolve, reject) => {
-    if (confirm(`Extension "${extId}" is requesting permission to use the "${action}" API. Do you allow this?`)) {
+    if (
+      confirm(
+        `Extension "${extId}" is requesting permission to use the "${action}" API. Do you allow this?`
+      )
+    ) {
       resolve(true);
     } else {
       reject(new Error("Permission denied"));
@@ -15,10 +19,10 @@ export class ExtensionBridge {
     this.runCounter = 0;
 
     this.worker = new Worker(new URL("./worker.js", import.meta.url), {
-      type: "module",
+      type: "module"
     });
 
-    this.worker.onmessage = e => this.handleMessage(e, onReady);
+    this.worker.onmessage = (e) => this.handleMessage(e, onReady);
     this.worker.postMessage({ type: "init", payload: { extId, code } });
   }
 
@@ -52,7 +56,9 @@ export class ExtensionBridge {
         let apiResult;
         switch (action) {
           case "fetch":
-            apiResult = await (await fetch(payload.url, payload.options)).text();
+            apiResult = await (
+              await fetch(payload.url, payload.options)
+            ).text();
             break;
           case "storage.get":
             apiResult = localStorage.getItem(`${this.extId}:${payload.key}`);
@@ -84,7 +90,7 @@ export class ExtensionBridge {
         type: "runBlock",
         id: runId,
         action: opcode,
-        payload: { args },
+        payload: { args }
       });
     });
   }

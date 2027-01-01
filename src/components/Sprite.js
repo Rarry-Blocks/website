@@ -1,5 +1,5 @@
 import { Sprite as PixiSprite, Texture } from "pixi.js-legacy";
-import { spriteManager, vm } from "../scripts/editor";
+import { app, vm } from "../engine/core.js";
 import { triggerCloneEvents } from "../functions/runCode";
 import md5 from "js-md5";
 
@@ -311,3 +311,5 @@ export class SpriteManager {
     }
   }
 }
+
+export const spriteManager = new SpriteManager(app);

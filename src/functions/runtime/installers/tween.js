@@ -1,5 +1,5 @@
 import { tweenEasing } from "../../../lib/utils";
-import { vm } from "../../../scripts/editor";
+import { vm } from "../../../engine/core.js";
 
 export function install({ stopped, getTargetData }) {
   function* startTween({ from, to, duration, easing, onUpdate, wait = true }) {

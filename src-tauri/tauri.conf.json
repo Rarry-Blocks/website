@@ -5,7 +5,7 @@
   "identifier": "link.rarry.desktop",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:5173/editor.html",
+    "devUrl": "http://localhost:5173/editor",
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build"
   },
@@ -15,7 +15,7 @@
         "title": "Rarry",
         "width": 800,
         "height": 600,
-        "url": "editor.html",
+        "url": "editor",
         "resizable": true,
         "fullscreen": false
       }

@@ -1,33 +1,30 @@
 /* eslint-disable no-undef */
 import { defineConfig } from "vite";
 import { resolve } from "path";
+import preact from "@preact/preset-vite";
 
 export default defineConfig({
+  plugins: [preact()],
   optimizeDeps: {
     include: [
       "blockly/core",
       "blockly/blocks",
       "blockly/javascript",
-      "blockly/msg/en",
-    ],
+      "blockly/msg/en"
+    ]
   },
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, "index.html"),
-        credits: resolve(__dirname, "credits.html"),
-        editor: resolve(__dirname, "editor.html"),
-        login: resolve(__dirname, "login.html"),
-        signup: resolve(__dirname, "signup.html"),
-        user: resolve(__dirname, "user.html"),
+        main: resolve(__dirname, "index.html")
       },
       output: {
         manualChunks: {
           "vendor-pixi": ["pixi.js-legacy"]
-        },
+        }
       },
-      treeshake: true,
-    },
+      treeshake: true
+    }
   },
   resolve: {
     alias: {
@@ -42,7 +39,7 @@ export default defineConfig({
       "@pixi/filter-displacement": resolve(__dirname, "stub.js"),
       "@pixi/text-bitmap": resolve(__dirname, "stub.js"),
       "@pixi/mesh-extras": resolve(__dirname, "stub.js"),
-      "@pixi/particle-container": resolve(__dirname, "stub.js"),
-    },
-  },
+      "@pixi/particle-container": resolve(__dirname, "stub.js")
+    }
+  }
 });

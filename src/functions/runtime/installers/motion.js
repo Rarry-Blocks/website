@@ -1,4 +1,4 @@
-import { app } from "../../../scripts/editor";
+import { app } from "../../../engine/core.js";
 
 export function install({ getTarget, spriteManager }) {
   const renderer = app.renderer;

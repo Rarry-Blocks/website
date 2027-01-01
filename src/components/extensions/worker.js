@@ -14,16 +14,16 @@ function requestHost(action, payload) {
 const api = {
   fetch: (url, options) => requestHost("fetch", { url, options }),
   storage: {
-    get: key => requestHost("storage.get", { key }),
-    set: (key, value) => requestHost("storage.set", { key, value }),
+    get: (key) => requestHost("storage.get", { key }),
+    set: (key, value) => requestHost("storage.set", { key, value })
   },
-  log: (...args) => requestHost("log", { args }),
+  log: (...args) => requestHost("log", { args })
 };
 
 const BlockType = Object.freeze({
   STATEMENT: "statement",
   CAP: "cap",
-  OUTPUT: "output",
+  OUTPUT: "output"
 });
 
 const BlockShape = Object.freeze({
@@ -32,19 +32,21 @@ const BlockShape = Object.freeze({
   ARGUMENT: 3,
   OBJECT: 4,
   ARRAY: 5,
-  SET: 6,
+  SET: 6
 });
 
 const InputType = Object.freeze({
   VALUE: "value",
   STATEMENT: "statement",
-  MENU: "menu",
+  MENU: "menu"
 });
 
 self.Rarry = Object.freeze({
   registerExtension(descriptor) {
     if (!descriptor || typeof descriptor !== "object") {
-      throw new Error("Rarry.registerExtension expects an extension descriptor object");
+      throw new Error(
+        "Rarry.registerExtension expects an extension descriptor object"
+      );
     }
     if (!descriptor.id) {
       throw new Error("Extension descriptor must have an id");
@@ -53,10 +55,10 @@ self.Rarry = Object.freeze({
   },
   BlockType,
   BlockShape,
-  InputType,
+  InputType
 });
 
-self.onmessage = async e => {
+self.onmessage = async (e) => {
   const { type, id, action, payload, result, error } = e.data;
 
   if (type === "init") {
@@ -71,16 +73,24 @@ self.onmessage = async e => {
           id: pendingDescriptor.id,
           category: pendingDescriptor.category ?? null,
           blocks: pendingDescriptor.blocks ?? [],
-          codeGen: Object.keys(cachedHandlers),
+          codeGen: Object.keys(cachedHandlers)
         };
         postMessage({ type: "ready", id: payload.extId, extInfo });
         pendingDescriptor = null;
       } else {
-        const ExtClass = new Function("api", `"use strict"; return (${payload.code})`)();
+        const ExtClass = new Function(
+          "api",
+          `"use strict"; return (${payload.code})`
+        )();
         const userExtension = new ExtClass(api);
 
-        if (!userExtension || typeof userExtension.registerCode !== "function") {
-          throw new Error("Extension must call Rarry.registerExtension() or define a class with registerCode()");
+        if (
+          !userExtension ||
+          typeof userExtension.registerCode !== "function"
+        ) {
+          throw new Error(
+            "Extension must call Rarry.registerExtension() or define a class with registerCode()"
+          );
         }
 
         cachedHandlers = userExtension.registerCode();
@@ -89,10 +99,14 @@ self.onmessage = async e => {
           id: payload.extId,
           extInfo: {
             id: userExtension.id || userExtension.constructor.name,
-            category: userExtension.registerCategory ? userExtension.registerCategory() : null,
-            blocks: userExtension.registerBlocks ? userExtension.registerBlocks() : [],
-            codeGen: Object.keys(cachedHandlers),
-          },
+            category: userExtension.registerCategory
+              ? userExtension.registerCategory()
+              : null,
+            blocks: userExtension.registerBlocks
+              ? userExtension.registerBlocks()
+              : [],
+            codeGen: Object.keys(cachedHandlers)
+          }
         });
       }
     } catch (err) {

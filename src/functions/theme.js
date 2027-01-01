@@ -1,14 +1,11 @@
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import * as Blockly from "blockly/core";
-import config from "../config";
-import { cache } from "../cache";
 import {
   capitalizeFirstLetter,
   getLuminance,
   shadeColor,
   chunk
 } from "../lib/utils";
-import { attachAvatarChanger } from "./avatar";
 import { Popup, showNotification } from "../lib/popup";
 import { runUpdateCheck } from "../lib/updater";
 
@@ -1023,7 +1020,7 @@ export function setupSettingsButton(workspace, projectAPI = null) {
     settingsButton.addEventListener("click", async () => {
       let currentColors, currentBlockOverrides;
       if (workspace && !projectAPI) {
-        const { projectAPI: api } = await import("../scripts/editor");
+        const { projectAPI: api } = await import("../engine/settings.js");
         projectAPI = api;
       }
 
@@ -1132,50 +1129,4 @@ export function setupSettingsButton(workspace, projectAPI = null) {
         updateBlockColor(colorInput.dataset.style, colorInput.value);
       });
     });
-}
-
-export function setupUserTag() {
-  function setUserTag(user) {
-    if (user === null) {
-      if (cache.user === null) return;
-      user = cache.user;
-    }
-
-    login.parentElement.innerHTML = `
-      <div class="userTag">
-        <div class="userTagAvatarWrapper">
-          <img id="userTagAvatar" src="${config.apiUrl}/users/${user.id}/avatar" />
-        </div>
-        <a href="/user?id=${user.id}">${user.username}</a>
-      </div>
-    `;
-
-    if (cache.user && cache.user.id === user.id) {
-      const img = document.getElementById("userTagAvatar");
-      attachAvatarChanger(img);
-    }
-  }
-
-  const login = document.getElementById("login-button");
-  if (login) {
-    if (cache.user) {
-      setUserTag(cache.user);
-    } else {
-      fetch(`${config.apiUrl}/users/me`, {
-        credentials: "include"
-      })
-        .then((response) => {
-          if (!response.ok)
-            throw new Error(
-              "Failed to fetch user data: " + response.statusText
-            );
-          return response.json();
-        })
-        .then((data) => {
-          cache.user = data;
-          setUserTag(data);
-        })
-        .catch(console.error);
-    }
-  }
 }

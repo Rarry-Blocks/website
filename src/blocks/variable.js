@@ -1,6 +1,6 @@
 import * as Blockly from "blockly/core";
 import { javascriptGenerator, Order } from "blockly/javascript";
-import { deleteVariable, projectVariables } from "../scripts/editor";
+import { deleteVariable, projectVariables } from "../engine/state.js";
 
 function getVariables() {
   if (Object.keys(projectVariables).length === 0)

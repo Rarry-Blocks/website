@@ -1,5 +1,5 @@
 import { Text, TextStyle } from "pixi.js-legacy";
-import { penGraphics } from "../../../scripts/editor";
+import { penGraphics } from "../../../engine/state.js";
 
 export function install({ getTargetData }) {
   function setPenStatus(active) {

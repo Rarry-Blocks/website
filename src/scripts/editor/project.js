@@ -1,10 +1,12 @@
 import JSZip from "jszip";
+import mime from "mime";
 import { Sprite as PixiSprite } from "pixi.js-legacy";
 import { save as tauriSave } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { compressAudio, compressImage } from "../../lib/compress.js";
+import { compressImage } from "../../lib/compress.js";
 import { showNotification } from "../../lib/popup.js";
-import { app, setLoading } from "../editor.js";
+import { app } from "../../engine/core.js";
+import { setLoading } from "../../scripts/editor.js";
 
 const isDesktop = window.__TAURI_INTERNALS__ !== undefined;
 
@@ -80,12 +82,11 @@ export async function saveProject({
     for (const s of sprite.sounds) {
       setLoading(`Processing Sounds: ${processedAssets++}/${totalAssets}`);
 
-      const processed = await compressAudio(s.dataURL);
-      if (processed) {
-        const filename = `sounds/${s.id}.ogg`;
+      if (s.dataURL) {
+        const filename = `sounds/${s.id}.${extensionFromData(s.dataURL)}`;
 
         if (!writtenAssets.has(filename)) {
-          zip.file(filename, toUint8Array(processed.split(",")[1]), {
+          zip.file(filename, toUint8Array(s.dataURL.split(",")[1]), {
             binary: true
           });
           writtenAssets.add(filename);
@@ -134,6 +135,20 @@ export async function saveProject({
   showNotification({ message: "Project saved successfully!" });
 }
 
+function extensionFromData(dataURL) {
+  const type = /^data:([^;,]+)/.exec(dataURL)?.[1]?.toLowerCase();
+  if (!type) return "bin";
+  return (
+    mime.getExtension(type) ||
+    type.split("/")[1]?.replace(/[^a-z0-9]/g, "") ||
+    "bin"
+  );
+}
+
+function mimeFromPath(path) {
+  return mime.getType(String(path)) || "application/octet-stream";
+}
+
 async function resolveAsset(zip, src, mimeType) {
   if (typeof src !== "string") return null;
   if (src.startsWith("data:")) return src;
@@ -173,7 +188,7 @@ export async function loadProjectFile(file, { handleProjectData, setLoading }) {
 
         for (const s of entry.sounds || []) {
           const src = s.data ?? s.path;
-          const dataURL = await resolveAsset(zip, src, "audio/ogg");
+          const dataURL = await resolveAsset(zip, src, mimeFromPath(src));
           if (dataURL != null) {
             sprite.sounds.push({ id: s.id, name: s.name, data: dataURL });
           }
