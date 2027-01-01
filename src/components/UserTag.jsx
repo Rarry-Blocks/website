@@ -30,12 +30,12 @@ export default function UserTag() {
 
   if (!user) {
     return (
-      <button id="login-button">
-        <a href="/login">
+      <a href="/login">
+        <button id="login-button">
           <i class="fa-solid fa-right-to-bracket"></i>
           Login
-        </a>
-      </button>
+        </button>
+      </a>
     );
   }
 

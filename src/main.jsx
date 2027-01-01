@@ -21,7 +21,7 @@ function Routes() {
 
   return (
     <>
-      {loading && <Loading />}
+      {loading && <Loading id="main-loading" />}
 
       <Router
         onLoadStart={() => setLoading(true)}
