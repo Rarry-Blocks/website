@@ -9,22 +9,14 @@ import {
 } from "../../scripts/editor.js";
 
 function Thumbnail({ sprite }) {
-  const texture = sprite.pixiSprite.texture.baseTexture;
-  const [, setLoaded] = useState(0);
-
-  useEffect(() => {
-    if (texture.valid) return;
-    const onLoaded = () => setLoaded((n) => n + 1);
-    texture.once("loaded", onLoaded);
-    return () => texture.off("loaded", onLoaded);
-  }, [texture]);
+  const texture = sprite?.pixiSprite?.texture?.baseTexture;
 
   return (
     <img
       width="50"
       height="50"
       style={{ objectFit: "contain" }}
-      src={texture.valid ? texture.resource?.url || "" : undefined}
+      src={texture?.resource?.url || ""}
       alt={sprite.name}
     />
   );
